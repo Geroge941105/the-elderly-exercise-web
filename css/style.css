@@ -1,21 +1,24 @@
 /* =========================================
-   無障礙極簡設計系統 (Accessible Minimalist UI)
+   暖色高對比長青友善設計系統 (Warm Accessible UI)
    ========================================= */
 :root {
-  --bg-page: #F1F5F9;
+  --bg-page: #FAF7F2;
   --bg-card: #FFFFFF;
-  --text-main: #0F172A;
-  --text-sub: #334155;
-  --primary: #1D4ED8;
-  --primary-dark: #1E3A8A;
+  --bg-soft: #F5F1E8;
+  --header-from: #134E4A;
+  --header-to: #0F766E;
+  --text-main: #1C1917;
+  --text-sub: #44403C;
+  --primary: #0F766E;
+  --primary-dark: #115E59;
   --success: #15803D;
   --success-dark: #14532D;
   --accent: #B45309;
   --accent-dark: #92400E;
   --danger: #B91C1C;
   --danger-dark: #991B1B;
-  --border: #CBD5E1;
-  --radius: 16px;
+  --border: #E5DFD3;
+  --radius: 18px;
 }
 
 html { font-size: 16px; }
@@ -71,17 +74,18 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   align-items: center;
   justify-content: center;
   padding: 20px 14px;
-  background: linear-gradient(180deg, #0F172A 0%, #1E293B 42%, #F1F5F9 42%, #F1F5F9 100%);
+  background: linear-gradient(180deg, var(--header-from) 0%, var(--header-to) 42%, var(--bg-page) 42%, var(--bg-page) 100%);
 }
 
 .auth-card {
   width: 100%;
   max-width: 540px;
   background-color: #FFFFFF;
-  border: 3px solid var(--text-main);
-  border-radius: 20px;
-  padding: 24px 20px;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+  border: 2px solid var(--border);
+  border-top: 6px solid var(--accent);
+  border-radius: 22px;
+  padding: 26px 22px;
+  box-shadow: 0 18px 40px rgba(28, 25, 23, 0.14);
 }
 
 .auth-title {
@@ -236,12 +240,30 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 
 /* 頁首與導覽 */
 header {
-  background-color: var(--text-main);
+  background: linear-gradient(135deg, var(--header-from) 0%, var(--header-to) 100%);
   color: #FFFFFF;
-  padding: 16px 14px;
+  padding: 18px 14px 16px;
   text-align: center;
+  box-shadow: 0 4px 14px rgba(19, 78, 74, 0.2);
 }
 header h1 { font-size: 1.55rem; letter-spacing: 1px; margin-bottom: 6px; }
+
+/* 首頁時段問候卡 */
+.greeting-banner {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+  border: 2px solid #F59E0B;
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #78350F;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 .header-meta-row {
   display: flex;
@@ -318,7 +340,7 @@ main.workout-wide { max-width: 1060px; }
   border-radius: var(--radius);
   padding: 20px;
   margin-bottom: 16px;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 6px 18px rgba(28, 25, 23, 0.06);
   max-width: 100%;
   overflow: hidden;
 }
@@ -537,36 +559,95 @@ h2 { font-size: 1.45rem; margin-bottom: 10px; }
 }
 .bgm-next-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* 難度清單 */
-.mode-list { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+/* 難度清單（暖色左側色條區分層次，清晰不雜亂） */
+.mode-list { display: flex; flex-direction: column; gap: 13px; margin-top: 12px; }
 .mode-btn {
   display: flex;
   justify-content: space-between;
   align-items: center;
   width: 100%;
   padding: 18px 20px;
-  border: 3px solid var(--text-main);
+  border: 2px solid #DDD6C8;
+  border-left-width: 9px;
   border-radius: var(--radius);
   background-color: #FFFFFF;
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
-  gap: 10px;
+  gap: 12px;
+  box-shadow: 0 3px 10px rgba(28, 25, 23, 0.05);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
-.mode-btn:hover { background-color: #EFF6FF; border-color: var(--primary); }
-.mode-title { font-size: 1.3rem; font-weight: 800; display: block; }
+.mode-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(28, 25, 23, 0.1);
+}
+.mode-btn.mode-easy { border-left-color: #15803D; }
+.mode-btn.mode-easy:hover { background-color: #F0FDF4; border-color: #15803D; }
+.mode-btn.mode-medium { border-left-color: #1D4ED8; }
+.mode-btn.mode-medium:hover { background-color: #EFF6FF; border-color: #1D4ED8; }
+.mode-btn.mode-band { border-left-color: #BE185D; }
+.mode-btn.mode-band:hover { background-color: #FDF2F8; border-color: #BE185D; }
+.mode-btn.mode-demo { border-left-color: #B45309; }
+.mode-btn.mode-demo:hover { background-color: #FFFBEB; border-color: #B45309; }
+
+.mode-title { font-size: 1.28rem; font-weight: 800; display: block; margin-bottom: 2px; }
 .mode-desc { font-size: 0.95rem; color: var(--text-sub); }
 .mode-badge {
-  background-color: var(--primary);
+  background-color: #15803D;
   color: #FFFFFF;
   font-weight: 800;
-  padding: 7px 13px;
+  padding: 7px 14px;
   border-radius: 12px;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   white-space: nowrap;
   flex-shrink: 0;
 }
+.mode-badge.medium { background-color: #1D4ED8; }
+.mode-badge.band { background-color: #BE185D; }
 .mode-badge.demo { background-color: var(--accent); }
+
+/* 開始前動作預覽清單（折疊式，不干擾主視覺） */
+.preview-details {
+  margin-top: 14px;
+  background-color: var(--bg-soft);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.preview-details summary {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--primary-dark);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.preview-details summary::-webkit-details-marker { display: none; }
+.preview-group { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #D6CFC2; }
+.preview-group-title { font-size: 0.98rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px; }
+.preview-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.preview-tag {
+  background-color: #FFFFFF;
+  border: 1.5px solid #D6CFC2;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+
+/* 完成運動柔和慶祝區 */
+.complete-hero {
+  background: linear-gradient(135deg, #F0FDF4 0%, #FEFCE8 100%);
+  border: 2px solid #86EFAC;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  text-align: center;
+}
 
 /* 運動進行中（修復手機向右偏移＋橫屏雙欄） */
 .workout-layout {
@@ -647,13 +728,14 @@ h2 { font-size: 1.45rem; margin-bottom: 10px; }
 .progress-fill { height: 100%; width: 0%; background-color: var(--success); transition: width 0.3s linear; }
 
 .carousel-box {
-  background-color: #F8FAFC;
-  border: 3px solid var(--text-main);
+  background-color: #FFFDF9;
+  border: 3px solid var(--primary);
   border-radius: var(--radius);
   padding: 14px 12px;
   text-align: center;
   margin-bottom: 12px;
   width: 100%;
+  box-shadow: inset 0 2px 6px rgba(15, 118, 110, 0.06);
 }
 .pose-top-row {
   display: flex;
@@ -696,6 +778,24 @@ h2 { font-size: 1.45rem; margin-bottom: 10px; }
 .breath-pill.exhale .breath-ring { transform: scale(0.75); background-color: var(--success); }
 
 .svg-stage { width: 210px; height: 210px; max-width: 100%; margin: 0 auto; }
+
+@keyframes svgFrameIn {
+  0% { opacity: 0.35; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes svgArrowPulse {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0.6; transform: translateY(-3px); }
+}
+.svg-frame-enter {
+  animation: svgFrameIn 0.28s ease-out;
+}
+.svg-arrow-pulse {
+  animation: svgArrowPulse 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .svg-frame-enter, .svg-arrow-pulse { animation: none; }
+}
 
 .instruction-text {
   font-size: 1.1rem;

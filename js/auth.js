@@ -552,7 +552,18 @@ export function updateAllProfileUI() {
   document.getElementById("completeIdentityStrip").innerHTML = idHtml;
   document.getElementById("headerStreak").textContent = `🔥 連續運動：${activeStreak} 天`;
   document.getElementById("headerMinutes").textContent = `⏱️ 累計運動：${currentProfile.totalMinutes || 0} 分鐘`;
+  updateTimeGreeting(currentProfile.name);
   renderWeeklyCalendar(currentProfile.checkinDates || []);
+}
+
+function updateTimeGreeting(name) {
+  const el = document.getElementById("greetingText");
+  if (!el) return;
+  const hr = new Date().getHours();
+  let prefix = "☀️ 早安";
+  if (hr >= 12 && hr < 18) prefix = "🌤️ 午安";
+  else if (hr >= 18 || hr < 5) prefix = "🌙 晚安";
+  el.textContent = `${prefix}，${name || "長青夥伴"}！今天一起輕鬆動一動吧`;
 }
 
 function renderWeeklyCalendar(checkinDates) {

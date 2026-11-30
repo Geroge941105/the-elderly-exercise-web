@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0F172A" />
+  <meta name="theme-color" content="#134E4A" />
   <meta name="description" content="數位社會處方｜專為高齡者設計的無障礙極簡運動引導與零打字親友社群平台" />
-  <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/style.css" />
   <title>數位社會處方｜長青友善極簡運動平台</title>
 </head>
@@ -103,6 +102,11 @@
       <!-- 分頁一：運動引導與簽到模組 -->
       <section id="sectionExercise" class="section active">
         <div id="viewSelect">
+          <div class="greeting-banner" id="greetingBanner">
+            <span id="greetingText">☀️ 您好！今天一起輕鬆動一動吧</span>
+            <span style="font-size: 0.9rem; font-weight: 700;">慢慢做、不憋氣</span>
+          </div>
+
           <div class="weekly-card">
             <div class="weekly-header">
               <span>📅 本週運動紀錄（一～日）</span>
@@ -156,30 +160,78 @@
             </div>
 
             <div class="mode-list">
-              <button class="mode-btn" onclick="startWorkout('easy')">
+              <button class="mode-btn mode-easy" onclick="startWorkout('easy')">
                 <div>
-                  <span class="mode-title">簡單模式（坐姿伸展）</span>
-                  <span class="mode-desc">全程坐在椅子上完成，附 5 秒預備與組間休息</span>
+                  <span class="mode-title">🪑 簡單模式（坐姿伸展 6 招）</span>
+                  <span class="mode-desc">伸懶腰、左右彎腰、梳梳頭、抬腿、轉體、畫圈圈，全程坐椅完成</span>
                 </div>
                 <span class="mode-badge">5 分鐘</span>
               </button>
 
-              <button class="mode-btn" onclick="startWorkout('medium')">
+              <button class="mode-btn mode-medium" onclick="startWorkout('medium')">
                 <div>
-                  <span class="mode-title">中等模式（站立平衡）</span>
-                  <span class="mode-desc">扶著椅背或原地踏步，訓練下肢肌力與穩定度</span>
+                  <span class="mode-title">🧍 中等模式（站立防跌平衡）</span>
+                  <span class="mode-desc">扶椅背踮腳尖、翹腳尖與踏步，強化下肢肌力與防跌穩定度</span>
                 </div>
-                <span class="mode-badge">10 分鐘</span>
+                <span class="mode-badge medium">8 分鐘</span>
               </button>
 
-              <button class="mode-btn" onclick="startWorkout('demo')">
+              <button class="mode-btn mode-band" onclick="startWorkout('band')">
                 <div>
-                  <span class="mode-title">展示體驗模式（快速測試）</span>
-                  <span class="mode-desc">現場展示專用，約 19 秒體驗預備、輪播、休息與徽章完整流程</span>
+                  <span class="mode-title">🎗️ 彈力帶肌力模式（控糖 6 部位）</span>
+                  <span class="mode-desc">坐姿彈力帶訓練：肩、臂、腿、小腿踩煞車與臀肌（請備彈力帶、勿憋氣）</span>
+                </div>
+                <span class="mode-badge band">10 分鐘</span>
+              </button>
+
+              <button class="mode-btn mode-demo" onclick="startWorkout('demo')">
+                <div>
+                  <span class="mode-title">⚡ 展示體驗模式（快速測試）</span>
+                  <span class="mode-desc">現場展示專用，約 20 秒體驗坐姿彎腰、扶椅踮腳尖與彈力帶新動圖</span>
                 </div>
                 <span class="mode-badge demo">體驗版</span>
               </button>
             </div>
+
+            <!-- 開始前動作預覽清單（折疊式，不干擾主畫面） -->
+            <details class="preview-details">
+              <summary>
+                <span>👀 開始前先看：各模式包含哪些動作？</span>
+                <span style="font-size: 0.88rem; color: var(--text-sub);">點此展開 ▾</span>
+              </summary>
+              <div class="preview-group">
+                <div class="preview-group-title">🪑 簡單模式（坐姿 6 招，免器材）</div>
+                <div class="preview-tags">
+                  <span class="preview-tag">1. 往上伸懶腰</span>
+                  <span class="preview-tag">2. 左右彎個腰</span>
+                  <span class="preview-tag">3. 雙手梳梳頭</span>
+                  <span class="preview-tag">4. 坐姿抬起腿</span>
+                  <span class="preview-tag">5. 轉體抬個腿</span>
+                  <span class="preview-tag">6. 雙手畫圈圈</span>
+                </div>
+              </div>
+              <div class="preview-group">
+                <div class="preview-group-title">🧍 中等模式（站立防跌 5 招，需穩固椅背）</div>
+                <div class="preview-tags">
+                  <span class="preview-tag">1. 雙臂向上伸展</span>
+                  <span class="preview-tag">2. 平舉擴胸平衡</span>
+                  <span class="preview-tag">3. 扶椅背踮腳尖</span>
+                  <span class="preview-tag">4. 扶椅背翹腳尖</span>
+                  <span class="preview-tag">5. 扶椅原地高抬腿</span>
+                </div>
+              </div>
+              <div class="preview-group">
+                <div class="preview-group-title">🎗️ 彈力帶肌力模式（控糖 6 部位，需彈力帶＋穩固椅子）</div>
+                <div class="preview-tags">
+                  <span class="preview-tag">1. 三角肌水平拉開</span>
+                  <span class="preview-tag">2. 肱二頭肌彎舉</span>
+                  <span class="preview-tag">3. 肱三頭肌斜上拔劍</span>
+                  <span class="preview-tag">4. 股四頭肌單腳踢出</span>
+                  <span class="preview-tag">5. 小腿後肌群踩煞車</span>
+                  <span class="preview-tag">6. 臀肌大腿外展</span>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -273,8 +325,10 @@
 
         <!-- 步驟 C：運動完成與零打字一鍵發布 -->
         <div id="viewComplete" class="card hidden">
-          <h2 style="text-align: center; color: var(--success); font-size: 1.7rem;">🎉 恭喜完成今日運動！</h2>
-          <div class="complete-note" id="completeStatusText">系統已自動為您記錄簽到天數，並製作專屬成就徽章：</div>
+          <div class="complete-hero">
+            <h2 style="text-align: center; color: var(--success); font-size: 1.75rem; margin-bottom: 6px;">🎉 恭喜完成今日運動！✨</h2>
+            <div class="complete-note" id="completeStatusText" style="margin: 0; background: rgba(255,255,255,0.85);">系統已自動為您記錄簽到天數，並製作專屬成就徽章：</div>
+          </div>
 
           <div class="canvas-wrapper">
             <canvas id="badgeCanvas" width="600" height="440" class="hidden"></canvas>
