@@ -17,12 +17,12 @@ const PROFILE_STORAGE_KEY = "usr_secure_profile_v2";
    稱號徽章定義與共用輔助工具
    ========================================= */
 export const TITLE_BADGES = [
-  { id: "newbie", label: "🌱 新手報到", cssClass: "badge-newbie", condText: "完成報到即可獲得", canvasBg: "#F1F5F9", canvasStroke: "#64748B", canvasText: "#334155", isUnlocked: () => true },
-  { id: "starter", label: "★ 活力起步", cssClass: "badge-starter", condText: "連續運動達 1 天", canvasBg: "#DBEAFE", canvasStroke: "#1D4ED8", canvasText: "#1E3A8A", isUnlocked: (p) => (p.maxStreakDays || p.streakDays || 0) >= 1 },
-  { id: "steady", label: "★★ 持之以恆", cssClass: "badge-steady", condText: "連續運動達 3 天", canvasBg: "#DCFCE7", canvasStroke: "#15803D", canvasText: "#14532D", isUnlocked: (p) => (p.maxStreakDays || p.streakDays || 0) >= 3 },
-  { id: "master", label: "★★★ 健康達人", cssClass: "badge-master", condText: "連續運動達 7 天", canvasBg: "#FEF3C7", canvasStroke: "#D97706", canvasText: "#78350F", isUnlocked: (p) => (p.maxStreakDays || p.streakDays || 0) >= 7 },
-  { id: "minutes30", label: "⏱️ 毅力之星", cssClass: "badge-minutes", condText: "累計運動達 30 分鐘", canvasBg: "#EDE9FE", canvasStroke: "#7C3AED", canvasText: "#4C1D95", isUnlocked: (p) => (p.totalMinutes || 0) >= 30 },
-  { id: "kind5", label: "❤️ 熱心鄰居", cssClass: "badge-kind", condText: "幫鄰居加油達 5 次", canvasBg: "#FFE4E6", canvasStroke: "#E11D48", canvasText: "#881337", isUnlocked: (p) => (p.cheersGiven || 0) >= 5 }
+  { id: "newbie", icon: "🌱", label: "🌱 新手報到", cssClass: "badge-newbie", condText: "完成報到即可獲得", canvasBg: "#ECFDF5", canvasStroke: "#059669", canvasText: "#065F46", isUnlocked: () => true },
+  { id: "starter", icon: "🥉", label: "★ 活力起步", cssClass: "badge-starter", condText: "連續運動達 1 天", canvasBg: "#FFEDD5", canvasStroke: "#EA580C", canvasText: "#7C2D12", isUnlocked: (p) => (p.maxStreakDays || p.streakDays || 0) >= 1 },
+  { id: "steady", icon: "🥈", label: "★★ 持之以恆", cssClass: "badge-steady", condText: "連續運動達 3 天", canvasBg: "#F1F5F9", canvasStroke: "#64748B", canvasText: "#0F172A", isUnlocked: (p) => (p.maxStreakDays || p.streakDays || 0) >= 3 },
+  { id: "master", icon: "👑", label: "★★★ 健康達人", cssClass: "badge-master", condText: "連續運動達 7 天", canvasBg: "#FEF3C7", canvasStroke: "#D97706", canvasText: "#78350F", isUnlocked: (p) => (p.maxStreakDays || p.streakDays || 0) >= 7 },
+  { id: "minutes30", icon: "💎", label: "⏱️ 毅力之星", cssClass: "badge-minutes", condText: "累計運動達 30 分鐘", canvasBg: "#F3E8FF", canvasStroke: "#9333EA", canvasText: "#4C1D95", isUnlocked: (p) => (p.totalMinutes || 0) >= 30 },
+  { id: "kind5", icon: "💖", label: "❤️ 熱心鄰居", cssClass: "badge-kind", condText: "幫鄰居加油達 5 次", canvasBg: "#FFE4E6", canvasStroke: "#E11D48", canvasText: "#881337", isUnlocked: (p) => (p.cheersGiven || 0) >= 5 }
 ];
 
 export function escapeHtml(str) {
@@ -635,6 +635,7 @@ function renderProfileModalContent() {
       renderProfileModalContent();
     };
     btn.innerHTML = `
+      <span class="badge-medallion ${b.cssClass}" aria-hidden="true">${b.icon || "🏅"}</span>
       <span class="title-badge-pill ${b.cssClass}">${b.label}</span>
       <span class="badge-pick-cond">${unlocked ? (equipped ? "✅ 配戴中" : "點選配戴") : "🔒 " + b.condText}</span>
     `;

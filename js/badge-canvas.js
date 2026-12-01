@@ -34,12 +34,77 @@ function pickDailyQuote(streakDays, dateStr) {
   return DAILY_QUOTES[Math.abs(hash) % DAILY_QUOTES.length];
 }
 
-function getMedalPalette(days) {
+function getMedalPalette(days, equippedBadgeId = "") {
+  // 非特定天數的專屬榮譽稱號：配戴「毅力之星」或「熱心鄰居」時，呈現專屬寶石金屬獎章！
+  if (equippedBadgeId === "minutes30") {
+    return {
+      tierTitle: "紫晶毅力獎章",
+      crestType: "star",
+      stars: "✦ ✦ ✦",
+      bgTop: "#241142",
+      bgMid: "#3F1D6B",
+      bgBottom: "#170A2B",
+      rayColor: "rgba(216, 180, 254, 0.14)",
+      glowColor: "rgba(192, 132, 252, 0.42)",
+      frameOuter: "#A855F7",
+      frameInner: "rgba(233, 213, 255, 0.55)",
+      ribbonMain: "#7C3AED",
+      ribbonDark: "#5B21B6",
+      ribbonTrim: "#FDE047",
+      metalLight: "#F5F3FF",
+      metalMid: "#A855F7",
+      metalDark: "#581C87",
+      faceTop: "#FAF5FF",
+      faceBottom: "#E9D5FF",
+      faceBorder: "#7E22CE",
+      numColor: "#4C1D95",
+      laurelLight: "#E9D5FF",
+      laurelDark: "#A855F7",
+      sparkleColors: ["#F3E8FF", "#FDE047", "#FFFFFF", "#C084FC"],
+      plaqueBg: "#FDFBFF",
+      plaqueBorder: "#A855F7",
+      plaqueText: "#5B21B6",
+      stampColor: "#DC2626"
+    };
+  }
+  if (equippedBadgeId === "kind5") {
+    return {
+      tierTitle: "紅寶愛心獎章",
+      crestType: "heart",
+      stars: "♥ ♥ ♥",
+      bgTop: "#4C0519",
+      bgMid: "#881337",
+      bgBottom: "#310412",
+      rayColor: "rgba(253, 164, 175, 0.14)",
+      glowColor: "rgba(251, 113, 133, 0.42)",
+      frameOuter: "#F43F5E",
+      frameInner: "rgba(254, 205, 211, 0.55)",
+      ribbonMain: "#E11D48",
+      ribbonDark: "#9F1239",
+      ribbonTrim: "#FDE047",
+      metalLight: "#FFF1F2",
+      metalMid: "#FB7185",
+      metalDark: "#9F1239",
+      faceTop: "#FFF1F2",
+      faceBottom: "#FECDD3",
+      faceBorder: "#BE123C",
+      numColor: "#881337",
+      laurelLight: "#FECDD3",
+      laurelDark: "#F43F5E",
+      sparkleColors: ["#FFE4E6", "#FDE047", "#FFFFFF", "#FDA4AF"],
+      plaqueBg: "#FFF9FA",
+      plaqueBorder: "#F43F5E",
+      plaqueText: "#9F1239",
+      stampColor: "#DC2626"
+    };
+  }
+
   const n = Number(days) || 1;
   if (n >= 7) {
     // 榮耀金牌：深酒紅絨布背景 ＋ 24K 黃金獎牌 ＋ 金色光芒
     return {
       tierTitle: "榮耀金牌",
+      crestType: "crown",
       stars: "★★★",
       bgTop: "#4A0E17",
       bgMid: "#7A1624",
@@ -71,6 +136,7 @@ function getMedalPalette(days) {
     // 恆心銀牌：皇家深藍絨布背景 ＋ 亮銀白金獎牌 ＋ 銀白光芒
     return {
       tierTitle: "恆心銀牌",
+      crestType: "diamond",
       stars: "★★",
       bgTop: "#0F2244",
       bgMid: "#1B3B6F",
@@ -101,6 +167,7 @@ function getMedalPalette(days) {
   // 活力銅牌：深可可暖棕絨布背景 ＋ 亮銅獎牌 ＋ 暖銅光芒
   return {
     tierTitle: "活力銅牌",
+    crestType: "star",
     stars: "★",
     bgTop: "#3B1E12",
     bgMid: "#5C311E",
@@ -255,28 +322,61 @@ function drawRibbonTails(ctx, cx, cy, pal) {
   ctx.restore();
 }
 
-function drawCrown(ctx, cx, cy, pal) {
+function drawTopCrest(ctx, cx, cy, pal) {
   ctx.save();
   ctx.translate(cx, cy);
-  const g = ctx.createLinearGradient(-16, -12, 16, 8);
+  const g = ctx.createLinearGradient(-18, -14, 18, 10);
   g.addColorStop(0, pal.metalLight);
   g.addColorStop(0.5, pal.metalMid);
   g.addColorStop(1, pal.metalDark);
-
-  ctx.beginPath();
-  ctx.moveTo(-16, 6);
-  ctx.lineTo(-19, -8);
-  ctx.lineTo(-8, -1);
-  ctx.lineTo(0, -13);
-  ctx.lineTo(8, -1);
-  ctx.lineTo(19, -8);
-  ctx.lineTo(16, 6);
-  ctx.closePath();
   ctx.fillStyle = g;
-  ctx.fill();
   ctx.strokeStyle = "#FFFFFF";
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
+  ctx.lineWidth = 1.8;
+
+  if (pal.crestType === "crown") {
+    ctx.beginPath();
+    ctx.moveTo(-17, 6);
+    ctx.lineTo(-20, -9);
+    ctx.lineTo(-8, -1);
+    ctx.lineTo(0, -14);
+    ctx.lineTo(8, -1);
+    ctx.lineTo(20, -9);
+    ctx.lineTo(17, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (pal.crestType === "diamond") {
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(14, -1);
+    ctx.lineTo(0, 10);
+    ctx.lineTo(-14, -1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (pal.crestType === "heart") {
+    ctx.beginPath();
+    ctx.moveTo(0, 9);
+    ctx.bezierCurveTo(-18, -2, -16, -15, -6, -13);
+    ctx.bezierCurveTo(-2, -12, 0, -8, 0, -6);
+    ctx.bezierCurveTo(0, -8, 2, -12, 6, -13);
+    ctx.bezierCurveTo(16, -15, 18, -2, 0, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // 5角立體星徽（Lv.1 活力銅牌與紫晶毅力章）
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 15 : 6.5;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r - 2);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r - 2);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -324,8 +424,8 @@ export function drawAchievementBadge(meta = latestBadgeMeta) {
   const ctx = canvas.getContext("2d");
   const W = canvas.width;
   const H = canvas.height;
-  const pal = getMedalPalette(streakDays);
   const badge = getEquippedBadge(profile);
+  const pal = getMedalPalette(streakDays, badge.id);
   const tier = getCardTierTheme(streakDays);
 
   // 1. 深色奢華絨布漸層底色（凸顯銅／銀／金獎牌光澤）
@@ -456,10 +556,8 @@ export function drawAchievementBadge(meta = latestBadgeMeta) {
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
 
-  // 獎牌頂端皇冠（7天金牌加上小皇冠，其餘為星光）
-  if (Number(streakDays) >= 7) {
-    drawCrown(ctx, cx, cy - 76, pal);
-  }
+  // 獎牌頂端專屬立體徽冠（每一等級與特殊稱號皆有專屬金屬徽冠！）
+  drawTopCrest(ctx, cx, cy - 77, pal);
 
   // 獎牌內文字
   ctx.fillStyle = pal.faceBorder;
