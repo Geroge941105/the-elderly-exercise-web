@@ -15,7 +15,7 @@ import {
   logoutToAuthGate,
   resetLocalDemoData,
   bootAuth
-} from "./auth.js";
+} from "./auth.js?v=20261201";
 
 import {
   loadMusicPlaylist,
@@ -31,9 +31,9 @@ import {
   stepBgmVolume,
   scheduleVoicePreview,
   nextTrack
-} from "./audio.js";
+} from "./audio.js?v=20261201";
 
-import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js";
+import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261201";
 
 import {
   loadExternalRoutines,
@@ -49,7 +49,7 @@ import {
   cancelStopWorkout,
   confirmStopWorkout,
   resetToHome
-} from "./workout.js";
+} from "./workout.js?v=20261201";
 
 import {
   registerSocialCallbacks,
@@ -63,7 +63,7 @@ import {
   flushOfflinePostQueue,
   resetSocialPublishFlag,
   clearLocalReactions
-} from "./social.js";
+} from "./social.js?v=20261201";
 
 /* =========================================
    字體大小無障礙切換與離線／PWA 狀態
