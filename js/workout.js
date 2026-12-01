@@ -8,7 +8,7 @@ import {
   escapeHtml,
   vibrateTap,
   getLocalDateStr
-} from "./auth.js?v=20261201";
+} from "./auth.js?v=20261202";
 import {
   initAudioContext,
   prewarmSpeech,
@@ -24,8 +24,8 @@ import {
   setBgmDucking,
   startSpeechKeepAlive,
   stopSpeechKeepAlive
-} from "./audio.js?v=20261201";
-import { drawAchievementBadge, setLatestBadgeMeta } from "./badge-canvas.js?v=20261201";
+} from "./audio.js?v=20261202";
+import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261202";
 
 const CHAIR_SEAT_SVG = `
   <rect x="46" y="132" width="108" height="14" rx="5" fill="#64748B"/>
@@ -704,6 +704,7 @@ function finishWorkout() {
 
   speakText(`太棒了！${profile.name}恭喜完成今天的運動，您已經連續運動 ${badgeStreakDays} 天了！`);
   drawAchievementBadge(meta);
+  launchCelebrationFireworks(3000);
 }
 
 export function resetToHome() {

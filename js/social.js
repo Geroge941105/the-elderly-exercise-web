@@ -21,9 +21,9 @@ import {
   vibrateTap,
   saveProfileLocal,
   syncProfileToCloud
-} from "./auth.js?v=20261201";
-import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261201";
-import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261201";
+} from "./auth.js?v=20261202";
+import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261202";
+import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261202";
 
 const WALL_PAGE_SIZE = 15;
 let wallFilter = "all";
@@ -177,14 +177,26 @@ function renderBadgeBlock(post) {
   const routine = escapeHtml(post.routineName || "每日健康運動");
   const dateStr = escapeHtml(post.dateStr || formatTimestamp(post.createdAt));
 
+  const stars = days >= 7 ? "★★★" : days >= 3 ? "★★" : "★";
+
   return `
     <div class="css-badge-card ${tier.cssClass}">
-      <div class="css-badge-top">數位社會處方｜健康運動成就卡</div>
+      <div class="css-badge-top">★ 數位社會處方｜健康運動成就卡 ★</div>
       <div class="css-badge-body">
         <div class="css-badge-tier">${tier.label}</div>
-        <div class="css-badge-circle">${days} 天</div>
-        <div class="css-badge-title">連續運動 ${days} 天達成！</div>
-        <div class="css-badge-meta">${routine} ｜ ${dateStr}</div>
+        <div class="css-medal-wrap">
+          <div class="css-badge-circle">
+            <span class="css-medal-stars">${stars}</span>
+            <span class="css-medal-days">${days} 天</span>
+            <span class="css-medal-sub">連續達成</span>
+          </div>
+          <div class="css-medal-ribbon" aria-hidden="true"></div>
+        </div>
+        <div class="css-badge-stamp" aria-hidden="true">今日完賽<br/>✓</div>
+        <div class="css-badge-plaque">
+          <div class="css-badge-title">連續運動 ${days} 天達成！</div>
+          <div class="css-badge-meta">${routine} ｜ ${dateStr}</div>
+        </div>
       </div>
     </div>
   `;
