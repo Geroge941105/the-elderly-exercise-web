@@ -11,7 +11,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { db, postsCollection, ensureAnonymousAuth } from "./firebase-config.js?v=20261214";
+import { db, postsCollection, ensureAnonymousAuth } from "./firebase-config.js?v=20261215";
 import {
   getProfile,
   getEquippedBadge,
@@ -21,9 +21,9 @@ import {
   vibrateTap,
   saveProfileLocal,
   syncProfileToCloud
-} from "./auth.js?v=20261214";
-import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261214";
-import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261214";
+} from "./auth.js?v=20261215";
+import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261215";
+import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261215";
 
 const WALL_PAGE_SIZE = 15;
 const VALID_REACTION_TYPES = new Set(["like", "clap", "heart"]);

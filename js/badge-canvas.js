@@ -1,4 +1,4 @@
-import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261214";
+import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261215";
 
 let latestBadgeDataUrl = "";
 let latestBadgeMeta = { streakDays: 1, routineName: "", dateStr: "", minutes: 0 };

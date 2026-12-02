@@ -7,7 +7,7 @@ import {
   where,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { db, rosterCollection, ensureAnonymousAuth, resetAnonymousAuthSession } from "./firebase-config.js?v=20261214";
+import { db, rosterCollection, ensureAnonymousAuth, resetAnonymousAuthSession } from "./firebase-config.js?v=20261215";
 
 const VAULT_SALT = "usr_elderly_exercise_secret_v1";
 const LOCK_KEY = "usr_auth_cooldown_v1";

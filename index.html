@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#134E4A" />
   <meta name="description" content="數位社會處方｜專為高齡者設計的無障礙極簡運動引導與零打字親友社群平台" />
-  <link rel="stylesheet" href="./css/style.css?v=20261214" />
+  <link rel="stylesheet" href="./css/style.css?v=20261215" />
   <title>健康動一動｜長青友善極簡運動平台</title>
 </head>
 <body>
@@ -49,7 +49,7 @@
       </div>
 
       <div class="form-group">
-        <label>4. 忘記密碼小提示（選填，僅點選安全類別，絕不紀錄數字）</label>
+        <label>4. 忘記密碼小提示（選填，點選安全提示類別）</label>
         <div class="preset-name-row" id="authPinHintPresetRow">
           <button type="button" class="preset-chip selected" data-hint="" aria-pressed="true" onclick="pickAuthPinHint('')">🚫 不設定提示</button>
           <button type="button" class="preset-chip" data-hint="我的生日月日" aria-pressed="false" onclick="pickAuthPinHint('我的生日月日')">🎂 我的生日月日</button>
@@ -58,7 +58,7 @@
           <button type="button" class="preset-chip" data-hint="重要紀念日" aria-pressed="false" onclick="pickAuthPinHint('重要紀念日')">💍 重要紀念日</button>
           <button type="button" class="preset-chip" data-hint="家人或孫輩生日" aria-pressed="false" onclick="pickAuthPinHint('家人或孫輩生日')">👶 家人或孫輩生日</button>
         </div>
-        <div class="form-hint">🛡️ 為徹底防止密碼外洩，提示僅支援安全類別點選，無法輸入數字或自訂文字。</div>
+        <div class="form-hint">💡 點選方便自己記憶的類型即可，日後若忘記密碼時可供對照提醒。</div>
       </div>
 
       <button class="btn-large btn-success" id="btnAuthSubmit" style="width: 100%;" onclick="submitAuthGate()">
@@ -200,6 +200,13 @@
               </summary>
               <div id="exercisePreviewContent"></div>
             </details>
+          </div>
+
+          <div class="card disclaimer-card" role="note" aria-label="健康與運動安全免責聲明">
+            <div class="disclaimer-title">🩺 健康與運動安全免責聲明</div>
+            <p class="disclaimer-body">
+              本服務提供之動作圖文僅供一般健康促進與衛教參考，非屬醫療診斷或個人化復健處方。高齡長者、糖尿病患者或患有心血管、關節疼痛等慢性疾病者，開始運動前應先諮詢醫師或物理治療師；運動過程中若出現頭暈、胸悶或關節不適，請立即停止並尋求專業醫療協助。
+            </p>
           </div>
         </div>
 
@@ -457,6 +464,6 @@
       }).catch(() => {});
     }
   </script>
-  <script type="module" src="./js/main.js?v=20261214"></script>
+  <script type="module" src="./js/main.js?v=20261215"></script>
 </body>
 </html>

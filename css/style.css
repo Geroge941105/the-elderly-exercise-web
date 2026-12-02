@@ -1384,6 +1384,25 @@ footer {
   font-weight: 800;
 }
 
+.disclaimer-card {
+  background-color: #FFFDF7;
+  border: 2px solid #D6CFC2;
+  border-left: 7px solid var(--accent);
+  padding: 16px 18px;
+}
+.disclaimer-title {
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: var(--accent-dark);
+  margin-bottom: 6px;
+}
+.disclaimer-body {
+  font-size: 0.96rem;
+  line-height: 1.68;
+  color: var(--text-sub);
+  font-weight: 700;
+}
+
 .hidden { display: none !important; }
 
 @media (max-width: 480px) {
