@@ -11,7 +11,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { db, postsCollection, ensureAnonymousAuth } from "./firebase-config.js";
+import { db, postsCollection, ensureAnonymousAuth } from "./firebase-config.js?v=20261210";
 import {
   getProfile,
   getEquippedBadge,
@@ -21,11 +21,12 @@ import {
   vibrateTap,
   saveProfileLocal,
   syncProfileToCloud
-} from "./auth.js?v=20261208";
-import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261208";
-import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261208";
+} from "./auth.js?v=20261210";
+import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261210";
+import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261210";
 
 const WALL_PAGE_SIZE = 15;
+const VALID_REACTION_TYPES = new Set(["like", "clap", "heart"]);
 let wallFilter = "all";
 let realtimePosts = [];
 let extraOlderPosts = [];
@@ -34,15 +35,62 @@ let lastRealtimeDocSnap = null;
 let lastLoadedDocSnap = null;
 let hasMorePosts = false;
 let wallSubscribed = false;
+let wallUnsubscribe = null;
 let badgePublished = false;
+let isFlushingQueue = false;
+let queueBannerTimer = null;
 
 const pendingReactions = new Set();
 let userReactedMap = {};
-try {
-  const parsed = JSON.parse(localStorage.getItem("usr_reacted_map") || "{}");
-  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) userReactedMap = parsed;
-} catch (e) {
-  userReactedMap = {};
+
+function getReactionStorageKey(accountId = getProfile()?.accountId) {
+  return accountId ? `usr_reacted_map_${accountId}` : "";
+}
+
+function getOfflineQueueStorageKey(accountId = getProfile()?.accountId) {
+  return accountId ? `usr_offline_post_queue_${accountId}` : "";
+}
+
+function getCheeredHistoryStorageKey(accountId = getProfile()?.accountId) {
+  return accountId ? `usr_cheered_history_${accountId}` : "";
+}
+
+function loadReactedMapForCurrentAccount() {
+  const key = getReactionStorageKey();
+  if (!key) {
+    userReactedMap = {};
+    return;
+  }
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || "{}");
+    userReactedMap = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) {
+    userReactedMap = {};
+  }
+}
+
+function saveReactedMapForAccount(accountId, mapObj) {
+  const key = getReactionStorageKey(accountId);
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(mapObj));
+  } catch (e) {}
+}
+
+function markCheerAwardedIfNew(accountId, postId, type) {
+  const key = getCheeredHistoryStorageKey(accountId);
+  if (!key) return false;
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || "{}");
+    const history = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const entryKey = `${postId}_${type}`;
+    if (history[entryKey]) return false;
+    history[entryKey] = true;
+    localStorage.setItem(key, JSON.stringify(history));
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 const callbacks = { onSwitchTab: () => {} };
@@ -57,21 +105,103 @@ export function resetSocialPublishFlag() {
   }
 }
 
-export function clearLocalReactions() {
-  userReactedMap = {};
+export function syncSocialForCurrentAccount() {
+  loadReactedMapForCurrentAccount();
+  wallFilter = "all";
+  const fAll = document.getElementById("filterAll");
+  const fMine = document.getElementById("filterMine");
+  if (fAll) fAll.classList.add("active");
+  if (fMine) fMine.classList.remove("active");
+  renderSocialWall();
 }
 
-function getOfflineQueue() {
+export function clearSocialSessionState() {
+  if (wallUnsubscribe) {
+    try {
+      wallUnsubscribe();
+    } catch (e) {}
+    wallUnsubscribe = null;
+  }
+  wallSubscribed = false;
+  realtimePosts = [];
+  extraOlderPosts = [];
+  loadedPostsMap.clear();
+  lastRealtimeDocSnap = null;
+  lastLoadedDocSnap = null;
+  hasMorePosts = false;
+  pendingReactions.clear();
+  userReactedMap = {};
+  isFlushingQueue = false;
+  if (queueBannerTimer) {
+    clearTimeout(queueBannerTimer);
+    queueBannerTimer = null;
+  }
+  const statusEl = document.getElementById("cloudStatus");
+  if (statusEl) {
+    statusEl.className = "cloud-status";
+    statusEl.textContent = "🔵 正在連線雲端動態牆...";
+  }
+  const feedEl = document.getElementById("feedContainer");
+  if (feedEl) feedEl.innerHTML = "";
+  const loadMoreWrap = document.getElementById("loadMoreWrapper");
+  if (loadMoreWrap) loadMoreWrap.classList.add("hidden");
+  resetSocialPublishFlag();
+  setQueueBanner("");
+}
+
+function getOfflineQueue(queueKey = getOfflineQueueStorageKey()) {
+  if (!queueKey) return [];
   try {
-    const list = JSON.parse(localStorage.getItem("usr_offline_post_queue") || "[]");
+    const list = JSON.parse(localStorage.getItem(queueKey) || "[]");
     return Array.isArray(list) ? list : [];
   } catch (e) {
     return [];
   }
 }
 
+function saveOfflineQueue(list, queueKey = getOfflineQueueStorageKey()) {
+  if (!queueKey) return;
+  try {
+    if (!Array.isArray(list) || list.length === 0) {
+      localStorage.removeItem(queueKey);
+    } else {
+      localStorage.setItem(queueKey, JSON.stringify(list));
+    }
+  } catch (e) {}
+}
+
+export function migrateOfflineQueueAccount(oldAccountId, newAccountId) {
+  if (!oldAccountId || !newAccountId || oldAccountId === newAccountId) return;
+  const oldKey = getOfflineQueueStorageKey(oldAccountId);
+  const newKey = getOfflineQueueStorageKey(newAccountId);
+  const oldItems = getOfflineQueue(oldKey);
+  if (oldItems.length > 0) {
+    const existingNew = getOfflineQueue(newKey);
+    const merged = [
+      ...existingNew,
+      ...oldItems.map((item) => ({ ...item, accountId: newAccountId }))
+    ];
+    saveOfflineQueue(merged, newKey);
+    saveOfflineQueue([], oldKey);
+  }
+  const oldReactKey = getReactionStorageKey(oldAccountId);
+  if (oldReactKey) {
+    try {
+      const oldReacts = JSON.parse(localStorage.getItem(oldReactKey) || "{}");
+      if (oldReacts && typeof oldReacts === "object" && Object.keys(oldReacts).length > 0) {
+        const newReactKey = getReactionStorageKey(newAccountId);
+        const currentReacts = JSON.parse(localStorage.getItem(newReactKey) || "{}");
+        localStorage.setItem(newReactKey, JSON.stringify({ ...oldReacts, ...currentReacts }));
+        localStorage.removeItem(oldReactKey);
+      }
+    } catch (e) {}
+  }
+  loadReactedMapForCurrentAccount();
+}
+
 function setQueueBanner(msg = "") {
   const el = document.getElementById("queueBanner");
+  if (!el) return;
   if (!msg) el.classList.add("hidden");
   else {
     el.textContent = msg;
@@ -80,29 +210,64 @@ function setQueueBanner(msg = "") {
 }
 
 export async function flushOfflinePostQueue() {
-  if (!navigator.onLine) return;
-  const list = getOfflineQueue();
+  if (!navigator.onLine || isFlushingQueue) return;
+  const profile = getProfile();
+  if (!profile || !profile.accountId) return;
+  const targetAccountId = profile.accountId;
+  const queueKey = getOfflineQueueStorageKey(targetAccountId);
+  const list = getOfflineQueue(queueKey);
   if (list.length === 0) return;
 
+  isFlushingQueue = true;
+  if (queueBannerTimer) {
+    clearTimeout(queueBannerTimer);
+    queueBannerTimer = null;
+  }
   setQueueBanner(`☁️ 正在自動補發 ${list.length} 則離線運動紀錄...`);
   const remaining = [];
+  let abortedForAccountChange = false;
+
   try {
     const user = await ensureAnonymousAuth();
-    for (const item of list) {
+    for (let i = 0; i < list.length; i++) {
+      const current = getProfile();
+      if (!navigator.onLine || !current || current.accountId !== targetAccountId) {
+        remaining.push(...list.slice(i));
+        abortedForAccountChange = true;
+        break;
+      }
+      const item = list[i];
+      const safeItem = {
+        ...item,
+        author: String(item.author || profile.name || "長青運動員").slice(0, 30),
+        accountId: item.accountId || targetAccountId,
+        summary: String(item.summary || "完成每日健康運動！").slice(0, 150)
+      };
       try {
-        await addDoc(postsCollection, { ...item, authorUid: user.uid, createdAt: serverTimestamp() });
+        await addDoc(postsCollection, { ...safeItem, authorUid: user.uid, createdAt: serverTimestamp() });
       } catch (e) {
-        remaining.push(item);
+        remaining.push(safeItem);
       }
     }
   } catch (e) {
+    isFlushingQueue = false;
+    setQueueBanner("");
     return;
   }
 
-  localStorage.setItem("usr_offline_post_queue", JSON.stringify(remaining));
+  saveOfflineQueue(remaining, queueKey);
+  isFlushingQueue = false;
+  const activeProfile = getProfile();
+  if (abortedForAccountChange || !activeProfile || activeProfile.accountId !== targetAccountId) {
+    setQueueBanner("");
+    return;
+  }
   if (remaining.length === 0) {
     setQueueBanner("✅ 離線運動紀錄已全部補發至雲端動態牆！");
-    setTimeout(() => setQueueBanner(""), 4000);
+    queueBannerTimer = setTimeout(() => {
+      queueBannerTimer = null;
+      setQueueBanner("");
+    }, 4000);
   } else {
     setQueueBanner("");
   }
@@ -116,30 +281,35 @@ export async function publishToWall() {
   }
 
   const profile = getProfile();
+  if (!profile || !profile.accountId) return;
   const meta = getLatestBadgeMeta();
   const badge = getEquippedBadge(profile);
+  const safeRoutine = String(meta.routineName || "每日健康運動").slice(0, 40);
+  const safeDays = Math.max(1, Number(meta.streakDays) || 1);
 
   const payload = {
-    author: profile.name,
+    author: String(profile.name || "長青運動員").slice(0, 30),
     publicTag: profile.publicTag,
-    nickname: profile.nickname || "",
+    nickname: String(profile.nickname || "").slice(0, 12),
     badgeId: badge.id,
     badgeLabel: badge.label,
     badgeCssClass: badge.cssClass,
     accountId: profile.accountId,
-    routineName: meta.routineName,
-    streakDays: meta.streakDays,
+    routineName: safeRoutine,
+    streakDays: safeDays,
     dateStr: meta.dateStr,
-    summary: `完成「${meta.routineName}」，達成連續運動 ${meta.streakDays} 天！`,
+    summary: `完成「${safeRoutine}」，達成連續運動 ${safeDays} 天！`.slice(0, 150),
     reactions: { like: 0, clap: 0, heart: 0 }
   };
 
   if (!navigator.onLine) {
-    const q = getOfflineQueue();
+    const queueKey = getOfflineQueueStorageKey(profile.accountId);
+    const q = getOfflineQueue(queueKey);
     q.push(payload);
-    localStorage.setItem("usr_offline_post_queue", JSON.stringify(q));
+    saveOfflineQueue(q, queueKey);
     badgePublished = true;
-    document.getElementById("btnPublish").textContent = "📦 已暫存，連網後自動發布";
+    const btnOffline = document.getElementById("btnPublish");
+    if (btnOffline) btnOffline.textContent = "📦 已暫存，連網後自動發布";
     alert("目前處於離線狀態，已將成就卡安全暫存！恢復連網後會自動補發到動態牆。");
     return;
   }
@@ -193,8 +363,11 @@ function getWallMedalSpec(post, days) {
 }
 
 function renderBadgeBlock(post) {
-  if (typeof post.badgeImg === "string" && post.badgeImg.startsWith("data:image/")) {
-    return `<img class="post-badge-img" src="${post.badgeImg}" alt="數位成就徽章" />`;
+  if (
+    typeof post.badgeImg === "string" &&
+    /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(post.badgeImg)
+  ) {
+    return `<img class="post-badge-img" src="${escapeHtml(post.badgeImg)}" alt="數位成就徽章" />`;
   }
   const days = Number.isFinite(Number(post.streakDays)) ? Number(post.streakDays) : 1;
   const spec = getWallMedalSpec(post, days);
@@ -282,30 +455,37 @@ export function renderSocialWall() {
       badgeCssClass: post.badgeCssClass || (post.streakDays >= 7 ? "badge-master" : post.streakDays >= 3 ? "badge-steady" : "badge-starter")
     });
 
+    const safePostId = escapeHtml(postId);
     const card = document.createElement("div");
     card.className = "post-card";
     card.innerHTML = `
       <div class="post-header">
         <div>${authorStrip}</div>
         <div class="post-header-right">
-          <button class="read-aloud-btn" onclick="readPostAloud('${postId}')">🔊 唸給我聽</button>
+          <button type="button" class="read-aloud-btn" data-post-id="${safePostId}">🔊 唸給我聽</button>
           <span class="post-time">${formatTimestamp(post.createdAt)}</span>
         </div>
       </div>
       <p style="font-weight:700; margin-bottom:8px;">${escapeHtml(post.summary || "")}</p>
       ${renderBadgeBlock(post)}
       <div class="reaction-bar">
-        <button class="react-btn ${myReactions.like ? "reacted" : ""}" onclick="toggleReaction('${postId}', 'like', this)">
+        <button type="button" class="react-btn ${myReactions.like ? "reacted" : ""}" data-post-id="${safePostId}" data-reaction="like">
           👍 真讚 (${Math.max(0, reactions.like || 0)})
         </button>
-        <button class="react-btn ${myReactions.clap ? "reacted" : ""}" onclick="toggleReaction('${postId}', 'clap', this)">
+        <button type="button" class="react-btn ${myReactions.clap ? "reacted" : ""}" data-post-id="${safePostId}" data-reaction="clap">
           👏 好棒 (${Math.max(0, reactions.clap || 0)})
         </button>
-        <button class="react-btn ${myReactions.heart ? "reacted" : ""}" onclick="toggleReaction('${postId}', 'heart', this)">
+        <button type="button" class="react-btn ${myReactions.heart ? "reacted" : ""}" data-post-id="${safePostId}" data-reaction="heart">
           ❤️ 加油 (${Math.max(0, reactions.heart || 0)})
         </button>
       </div>
     `;
+    const readBtn = card.querySelector(".read-aloud-btn");
+    if (readBtn) readBtn.addEventListener("click", () => readPostAloud(postId));
+    card.querySelectorAll(".react-btn").forEach((btn) => {
+      const rType = btn.dataset.reaction;
+      btn.addEventListener("click", () => toggleReaction(postId, rType, btn));
+    });
     container.appendChild(card);
   });
 }
@@ -323,6 +503,15 @@ export function readPostAloud(postId) {
 
 export async function subscribeSocialWallOnce() {
   if (wallSubscribed) return;
+  const statusEl = document.getElementById("cloudStatus");
+  if (!navigator.onLine) {
+    if (statusEl) {
+      statusEl.className = "cloud-status error";
+      statusEl.textContent = "🟡 目前處於離線狀態，恢復連線後將自動載入動態";
+    }
+    return;
+  }
+
   wallSubscribed = true;
 
   try {
@@ -332,13 +521,17 @@ export async function subscribeSocialWallOnce() {
     return;
   }
 
+  if (!wallSubscribed) return;
+
   const latestQuery = query(postsCollection, orderBy("createdAt", "desc"), limit(WALL_PAGE_SIZE));
-  onSnapshot(
+  wallUnsubscribe = onSnapshot(
     latestQuery,
     (snapshot) => {
-      const statusEl = document.getElementById("cloudStatus");
-      statusEl.className = "cloud-status";
-      statusEl.textContent = `🟢 雲端即時連線中（最新 ${snapshot.size} 則動態同步中）`;
+      const el = document.getElementById("cloudStatus");
+      if (el) {
+        el.className = "cloud-status";
+        el.textContent = `🟢 雲端即時連線中（最新 ${snapshot.size} 則動態同步中）`;
+      }
 
       realtimePosts = snapshot.docs.map((d) => ({ id: d.id, data: d.data() }));
       lastRealtimeDocSnap = snapshot.docs[snapshot.docs.length - 1] || null;
@@ -350,25 +543,34 @@ export async function subscribeSocialWallOnce() {
     },
     (error) => {
       console.error("Firestore 監聽錯誤：", error);
-      const statusEl = document.getElementById("cloudStatus");
-      statusEl.className = "cloud-status error";
-      statusEl.textContent =
-        error && error.code === "permission-denied"
-          ? "🔴 雲端權限不足，請確認已啟用匿名登入並發布新版 Firestore 規則"
-          : "🔴 雲端連線異常，請檢查網路狀態或 Firebase 設定";
+      if (error && error.code === "permission-denied") {
+        wallSubscribed = false;
+        wallUnsubscribe = null;
+      }
+      const el = document.getElementById("cloudStatus");
+      if (el) {
+        el.className = "cloud-status error";
+        el.textContent =
+          error && error.code === "permission-denied"
+            ? "🔴 雲端權限不足，請確認已啟用匿名登入並發布新版 Firestore 規則"
+            : "🔴 雲端連線異常，請檢查網路狀態或 Firebase 設定";
+      }
     }
   );
 }
 
 export async function loadMorePosts() {
   vibrateTap();
-  if (!lastLoadedDocSnap) return;
+  if (!lastLoadedDocSnap || !navigator.onLine) return;
   const btn = document.getElementById("btnLoadMore");
+  if (!btn) return;
   btn.disabled = true;
   btn.textContent = "⏳ 正在載入更多動態...";
   try {
+    await ensureAnonymousAuth();
     const nextQ = query(postsCollection, orderBy("createdAt", "desc"), startAfter(lastLoadedDocSnap), limit(WALL_PAGE_SIZE));
     const snap = await getDocs(nextQ);
+    if (!wallSubscribed) return;
     extraOlderPosts = [...extraOlderPosts, ...snap.docs.map((d) => ({ id: d.id, data: d.data() }))];
     lastLoadedDocSnap = snap.docs[snap.docs.length - 1] || lastLoadedDocSnap;
     hasMorePosts = snap.size === WALL_PAGE_SIZE;
@@ -383,48 +585,81 @@ export async function loadMorePosts() {
 
 export async function toggleReaction(postId, type, btnEl) {
   vibrateTap();
-  const lockKey = `${postId}_${type}`;
+  if (!VALID_REACTION_TYPES.has(type)) return;
+  if (!navigator.onLine) {
+    alert("目前處於離線狀態，恢復連網後即可為鄰居點選加油鼓勵！");
+    return;
+  }
+
+  const profile = getProfile();
+  if (!profile || !profile.accountId) return;
+  const accountId = profile.accountId;
+
+  const lockKey = `${accountId}_${postId}_${type}`;
   if (pendingReactions.has(lockKey)) return;
 
   pendingReactions.add(lockKey);
   if (btnEl) btnEl.disabled = true;
 
-  if (!userReactedMap[postId]) userReactedMap[postId] = {};
+  if (!userReactedMap[postId] || typeof userReactedMap[postId] !== "object") {
+    userReactedMap[postId] = {};
+  }
   const already = !!userReactedMap[postId][type];
   const delta = already ? -1 : 1;
 
   userReactedMap[postId][type] = !already;
-  localStorage.setItem("usr_reacted_map", JSON.stringify(userReactedMap));
+  saveReactedMapForAccount(accountId, userReactedMap);
 
   if (!already) {
     initAudioContext();
     playRhythmTone(true);
-    const profile = getProfile();
-    if (profile) {
-      profile.cheersGiven = (profile.cheersGiven || 0) + 1;
-      saveProfileLocal();
-      syncProfileToCloud();
-    }
   }
 
-  const olderHit = extraOlderPosts.find((p) => p.id === postId);
-  if (olderHit) {
-    if (!olderHit.data.reactions) olderHit.data.reactions = { like: 0, clap: 0, heart: 0 };
-    olderHit.data.reactions[type] = Math.max(0, (olderHit.data.reactions[type] || 0) + delta);
-    renderSocialWall();
-  }
+  const applyPostDelta = (amount) => {
+    const hit =
+      realtimePosts.find((p) => p.id === postId) ||
+      extraOlderPosts.find((p) => p.id === postId);
+    if (!hit) return;
+    if (!hit.data.reactions) hit.data.reactions = { like: 0, clap: 0, heart: 0 };
+    hit.data.reactions[type] = Math.max(0, (hit.data.reactions[type] || 0) + amount);
+  };
+
+  applyPostDelta(delta);
+  renderSocialWall();
 
   try {
+    await ensureAnonymousAuth();
     await updateDoc(doc(db, "posts", postId), { [`reactions.${type}`]: increment(delta) });
-  } catch (err) {
-    userReactedMap[postId][type] = already;
-    localStorage.setItem("usr_reacted_map", JSON.stringify(userReactedMap));
-    if (olderHit) {
-      olderHit.data.reactions[type] = Math.max(0, (olderHit.data.reactions[type] || 0) - delta);
-      renderSocialWall();
+
+    if (!already && markCheerAwardedIfNew(accountId, postId, type)) {
+      const activeProfile = getProfile();
+      if (activeProfile && activeProfile.accountId === accountId) {
+        activeProfile.cheersGiven = (activeProfile.cheersGiven || 0) + 1;
+        saveProfileLocal(true);
+        syncProfileToCloud();
+      }
     }
+  } catch (err) {
+    applyPostDelta(-delta);
+    const activeProfile = getProfile();
+    if (activeProfile && activeProfile.accountId === accountId) {
+      if (!userReactedMap[postId]) userReactedMap[postId] = {};
+      userReactedMap[postId][type] = already;
+      saveReactedMapForAccount(accountId, userReactedMap);
+      renderSocialWall();
+    } else {
+      try {
+        const stored = JSON.parse(localStorage.getItem(getReactionStorageKey(accountId)) || "{}");
+        if (stored && typeof stored === "object") {
+          if (!stored[postId]) stored[postId] = {};
+          stored[postId][type] = already;
+          saveReactedMapForAccount(accountId, stored);
+        }
+      } catch (e) {}
+    }
+    alert("送出加油鼓勵失敗，請檢查網路連線後再試一次。");
   } finally {
     pendingReactions.delete(lockKey);
-    if (btnEl) btnEl.disabled = false;
+    if (btnEl && btnEl.isConnected) btnEl.disabled = false;
   }
 }

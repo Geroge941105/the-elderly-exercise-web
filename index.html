@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#134E4A" />
   <meta name="description" content="數位社會處方｜專為高齡者設計的無障礙極簡運動引導與零打字親友社群平台" />
-  <link rel="stylesheet" href="./css/style.css?v=20261208" />
+  <link rel="stylesheet" href="./css/style.css?v=20261210" />
   <title>健康動一動｜長青友善極簡運動平台</title>
 </head>
 <body>
@@ -42,7 +42,7 @@
       <div class="form-group">
         <label for="authPinInput">3. 私密 4 碼通關密碼（必填，僅自己與家人知道）</label>
         <div class="pin-input-wrap">
-          <input type="text" id="authPinInput" class="pin-masked" inputmode="numeric" pattern="[0-9]*" placeholder="請輸入 4 個數字（如生日月日）" maxlength="4" autocomplete="one-time-code" />
+          <input type="password" id="authPinInput" class="pin-masked" inputmode="numeric" pattern="[0-9]*" placeholder="請輸入 4 個數字" maxlength="4" autocomplete="one-time-code" />
           <button type="button" class="pin-eye-btn" id="btnTogglePinVis" onclick="togglePinVisibility()">👁️ 顯示</button>
         </div>
         <div class="form-hint">🔒 此密碼會加密儲存且不會出現在動態牆，用於防冒用與換手機找回紀錄。</div>
@@ -72,9 +72,12 @@
 
         <div class="form-group" style="margin-bottom: 10px;">
           <label for="collisionPinInput" style="font-size: 0.96rem;">選項 A：我是上面其中一位（重新輸入私密 4 碼找回紀錄）</label>
-          <div class="action-row">
-            <input type="text" id="collisionPinInput" inputmode="numeric" maxlength="4" placeholder="重新輸入私密 4 碼" class="inline-pin-input pin-masked" autocomplete="one-time-code" />
-            <button class="btn-large btn-primary" style="flex: 0.9;" id="btnClaimExisting" onclick="claimExistingProfile()">🔑 驗證找回</button>
+          <div class="collision-claim-row">
+            <div class="pin-input-wrap">
+              <input type="password" id="collisionPinInput" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="重新輸入私密 4 碼" class="inline-pin-input pin-masked" autocomplete="one-time-code" />
+              <button type="button" class="pin-eye-btn" id="btnToggleCollisionPinVis" onclick="toggleCollisionPinVisibility()">👁️ 顯示</button>
+            </div>
+            <button type="button" class="btn-large btn-primary" id="btnClaimExisting" onclick="claimExistingProfile()">🔑 驗證找回</button>
           </div>
         </div>
 
@@ -413,7 +416,7 @@
         <div class="form-group" style="margin-bottom: 10px;">
           <label for="editNewPinInput" style="font-size: 0.94rem;">設定新的 4 碼通關密碼（若只改提示語可留空）：</label>
           <div class="pin-input-wrap">
-            <input type="text" id="editNewPinInput" class="pin-masked" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="輸入新的 4 個數字" autocomplete="one-time-code" />
+            <input type="password" id="editNewPinInput" class="pin-masked" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="輸入新的 4 個數字" autocomplete="one-time-code" />
             <button type="button" class="pin-eye-btn" id="btnToggleNewPinVis" onclick="toggleNewPinVisibility()">👁️ 顯示</button>
           </div>
         </div>
@@ -444,6 +447,6 @@
       }).catch(() => {});
     }
   </script>
-  <script type="module" src="./js/main.js?v=20261208"></script>
+  <script type="module" src="./js/main.js?v=20261210"></script>
 </body>
 </html>

@@ -3,12 +3,11 @@ import {
   getDoc,
   getDocs,
   setDoc,
-  deleteDoc,
   query,
   where,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { db, rosterCollection, ensureAnonymousAuth } from "./firebase-config.js";
+import { db, rosterCollection, ensureAnonymousAuth, resetAnonymousAuthSession } from "./firebase-config.js?v=20261210";
 
 const VAULT_SALT = "usr_elderly_exercise_secret_v1";
 const LOCK_KEY = "usr_auth_cooldown_v1";
@@ -189,11 +188,13 @@ let pendingPinHint = "";
 let pendingVaultKey = "";
 let pendingRosterMatches = [];
 let modalSelectedBadgeId = "newbie";
+let pendingLogoutPromise = null;
 
 const callbacks = {
   onEnterApp: () => {},
   onProfileEdited: () => {},
-  onBeforeLogout: () => {}
+  onBeforeLogout: () => {},
+  onAccountReconciled: () => {}
 };
 
 export function registerAuthCallbacks(cbs) {
@@ -204,16 +205,108 @@ export function getProfile() {
   return currentProfile;
 }
 
-export function saveProfileLocal() {
+export function saveProfileLocal(markUpdated = false) {
   if (!currentProfile) return;
+  if (markUpdated) currentProfile.localUpdatedAt = Date.now();
   localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(currentProfile));
+}
+
+function getTimestampMillis(ts) {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (typeof ts.toDate === "function") return ts.toDate().getTime();
+  if (typeof ts === "number") return ts;
+  return 0;
+}
+
+function mergeCloudIntoProfile(cloud, { allowIdentityAdopt = false, additiveOfflineMinutes = false } = {}) {
+  if (!currentProfile || !cloud || cloud.revoked) return;
+  if (cloud.accountId && currentProfile.accountId && cloud.accountId !== currentProfile.accountId) {
+    if (!allowIdentityAdopt) return;
+    const oldAccountId = currentProfile.accountId;
+    currentProfile.accountId = cloud.accountId;
+    if (cloud.publicTag) currentProfile.publicTag = String(cloud.publicTag);
+    if (oldAccountId !== currentProfile.accountId) {
+      callbacks.onAccountReconciled(oldAccountId, currentProfile.accountId);
+    }
+  }
+
+  const cloudMin = Number(cloud.totalMinutes) || 0;
+  currentProfile.totalMinutes = additiveOfflineMinutes
+    ? cloudMin + (Number(currentProfile.totalMinutes) || 0)
+    : Math.max(Number(currentProfile.totalMinutes) || 0, cloudMin);
+  currentProfile.maxStreakDays = Math.max(Number(currentProfile.maxStreakDays) || 0, Number(cloud.maxStreakDays) || 0);
+  currentProfile.cheersGiven = Math.max(Number(currentProfile.cheersGiven) || 0, Number(cloud.cheersGiven) || 0);
+  currentProfile.checkinDates = Array.from(
+    new Set([...(currentProfile.checkinDates || []), ...(Array.isArray(cloud.checkinDates) ? cloud.checkinDates : [])])
+  ).sort().slice(-60);
+
+  if ((cloud.lastCheckinDate || "") > (currentProfile.lastCheckinDate || "")) {
+    currentProfile.lastCheckinDate = cloud.lastCheckinDate;
+    currentProfile.streakDays = Math.max(Number(cloud.streakDays) || 0, currentProfile.streakDays);
+  } else if ((cloud.lastCheckinDate || "") === (currentProfile.lastCheckinDate || "")) {
+    currentProfile.streakDays = Math.max(Number(cloud.streakDays) || 0, currentProfile.streakDays);
+  }
+  currentProfile.maxStreakDays = Math.max(currentProfile.maxStreakDays, currentProfile.streakDays);
+
+  const cloudUpdatedMs = getTimestampMillis(cloud.updatedAt);
+  const localMetaSeq = Number(currentProfile.metaSeq) || 0;
+  const cloudMetaSeq = Number(cloud.metaSeq) || 0;
+  const shouldAdoptMeta =
+    allowIdentityAdopt ||
+    cloudMetaSeq > localMetaSeq ||
+    (cloudMetaSeq === localMetaSeq && cloudUpdatedMs > (Number(currentProfile.localUpdatedAt) || 0));
+
+  if (shouldAdoptMeta) {
+    if (cloudMetaSeq > localMetaSeq) currentProfile.metaSeq = cloudMetaSeq;
+    if (cloud.nickname !== undefined && (!currentProfile.nickname || cloudMetaSeq > localMetaSeq || allowIdentityAdopt)) {
+      currentProfile.nickname = cloud.nickname || "";
+    }
+    if (cloud.pinHint !== undefined && (!currentProfile.pinHint || cloudMetaSeq > localMetaSeq || allowIdentityAdopt)) {
+      currentProfile.pinHint = cloud.pinHint || "";
+    }
+    if (cloud.equippedBadgeId) {
+      currentProfile.equippedBadgeId = cloud.equippedBadgeId;
+    }
+  }
 }
 
 export async function syncProfileToCloud() {
   if (!currentProfile || !navigator.onLine) return;
   try {
+    if (pendingLogoutPromise) await pendingLogoutPromise;
     const user = await ensureAnonymousAuth();
+    if (!currentProfile) return;
     currentProfile.uid = user.uid;
+
+    // 若是離線建立的新帳號首次連網，先查核雲端是否已有同密碼帳號或同名編號，避免覆蓋他人資料
+    if (currentProfile.needsCloudReconcile) {
+      let existingVault = null;
+      if (currentProfile.vaultKey) {
+        const vSnap = await getDoc(doc(db, "recovery_vault", currentProfile.vaultKey));
+        if (vSnap.exists() && !vSnap.data().revoked) {
+          existingVault = vSnap.data();
+        }
+      }
+      if (existingVault) {
+        mergeCloudIntoProfile(existingVault, { allowIdentityAdopt: true, additiveOfflineMinutes: true });
+      } else {
+        const rosterSnap = await getDocs(query(rosterCollection, where("name", "==", currentProfile.name)));
+        const matches = deduplicateRosterByAccount(rosterSnap.docs.map((d) => d.data()));
+        const collision = matches.some(
+          (m) => m.publicTag === currentProfile.publicTag && m.accountId !== currentProfile.accountId
+        );
+        if (collision || matches.length > 0) {
+          currentProfile.publicTag = allocateNextPublicTag(
+            matches.filter((m) => m.accountId !== currentProfile.accountId)
+          );
+        }
+      }
+      currentProfile.needsCloudReconcile = false;
+      updateAllProfileUI();
+    }
+
+    saveProfileLocal();
     const badge = getEquippedBadge(currentProfile);
 
     // 1. 私人完整檔案（僅本人 uid 可讀寫）
@@ -226,6 +319,7 @@ export async function syncProfileToCloud() {
       nickname: currentProfile.nickname || "",
       pinHint: currentProfile.pinHint || "",
       equippedBadgeId: currentProfile.equippedBadgeId || "newbie",
+      metaSeq: currentProfile.metaSeq || 1,
       streakDays: currentProfile.streakDays || 0,
       maxStreakDays: currentProfile.maxStreakDays || 0,
       lastCheckinDate: currentProfile.lastCheckinDate || "",
@@ -249,7 +343,7 @@ export async function syncProfileToCloud() {
       updatedAt: serverTimestamp()
     }, { merge: true });
 
-    // 3. 換手機私密保險箱（不可 list 掃描）
+    // 3. 換手機私密保險箱（不可 list 掃描；不使用 merge 以清除任何舊狀態）
     if (currentProfile.vaultKey) {
       await setDoc(doc(db, "recovery_vault", currentProfile.vaultKey), {
         ownerUid: user.uid,
@@ -259,14 +353,16 @@ export async function syncProfileToCloud() {
         nickname: currentProfile.nickname || "",
         pinHint: currentProfile.pinHint || "",
         equippedBadgeId: currentProfile.equippedBadgeId || "newbie",
+        metaSeq: currentProfile.metaSeq || 1,
         streakDays: currentProfile.streakDays || 0,
         maxStreakDays: currentProfile.maxStreakDays || 0,
         lastCheckinDate: currentProfile.lastCheckinDate || "",
         totalMinutes: currentProfile.totalMinutes || 0,
         checkinDates: (currentProfile.checkinDates || []).slice(-60),
         cheersGiven: currentProfile.cheersGiven || 0,
+        revoked: false,
         updatedAt: serverTimestamp()
-      }, { merge: true });
+      });
     }
   } catch (err) {
     console.warn("雲端檔案同步失敗（請確認已啟用匿名登入與 Firestore 規則）：", err);
@@ -292,12 +388,39 @@ function showAuthError(msg) {
   }
 }
 
-export function togglePinVisibility() {
+function normalizePinInput(rawValue) {
+  return String(rawValue || "")
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .trim();
+}
+
+function toggleInputPinVisibility(inputId, btnId) {
   vibrateTap();
-  const input = document.getElementById("authPinInput");
-  const btn = document.getElementById("btnTogglePinVis");
-  const isMasked = input.classList.toggle("pin-masked");
-  btn.textContent = isMasked ? "👁️ 顯示" : "🙈 隱藏";
+  const input = document.getElementById(inputId);
+  const btn = document.getElementById(btnId);
+  if (!input || !btn) return;
+  const shouldShow = input.type === "password" || input.classList.contains("pin-masked");
+  input.type = shouldShow ? "text" : "password";
+  input.classList.toggle("pin-masked", !shouldShow);
+  btn.textContent = shouldShow ? "🙈 隱藏" : "👁️ 顯示";
+}
+
+function resetInputPinMask(inputId, btnId) {
+  const input = document.getElementById(inputId);
+  const btn = document.getElementById(btnId);
+  if (input) {
+    input.type = "password";
+    input.classList.add("pin-masked");
+  }
+  if (btn) btn.textContent = "👁️ 顯示";
+}
+
+export function togglePinVisibility() {
+  toggleInputPinVisibility("authPinInput", "btnTogglePinVis");
+}
+
+export function toggleCollisionPinVisibility() {
+  toggleInputPinVisibility("collisionPinInput", "btnToggleCollisionPinVis");
 }
 
 export function pickAuthNickname(nick) {
@@ -313,12 +436,7 @@ export function pickAuthPinHint(hint) {
 }
 
 export function toggleNewPinVisibility() {
-  vibrateTap();
-  const input = document.getElementById("editNewPinInput");
-  const btn = document.getElementById("btnToggleNewPinVis");
-  if (!input || !btn) return;
-  const isMasked = input.classList.toggle("pin-masked");
-  btn.textContent = isMasked ? "👁️ 顯示" : "🙈 隱藏";
+  toggleInputPinVisibility("editNewPinInput", "btnToggleNewPinVis");
 }
 
 export function syncAuthChipHighlight() {
@@ -338,8 +456,20 @@ function allocateNextPublicTag(existingMatches) {
 function deduplicateRosterByAccount(docs) {
   const map = new Map();
   docs.forEach((d) => {
+    if (!d || d.revoked) return;
     const key = d.accountId || d.uid;
-    if (!map.has(key)) map.set(key, d);
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, d);
+      return;
+    }
+    const existingTs = getTimestampMillis(existing.updatedAt);
+    const nextTs = getTimestampMillis(d.updatedAt);
+    const existingMin = Number(existing.totalMinutes) || 0;
+    const nextMin = Number(d.totalMinutes) || 0;
+    if (nextTs > existingTs || (nextTs === existingTs && nextMin > existingMin)) {
+      map.set(key, d);
+    }
   });
   return Array.from(map.values());
 }
@@ -357,18 +487,18 @@ export async function submitAuthGate() {
 
   const name = sanitizeName(document.getElementById("authNameInput").value).slice(0, 10);
   const nickname = document.getElementById("authNicknameInput").value.trim().slice(0, 8);
-  const pin4 = document.getElementById("authPinInput").value.trim().replace(/\D/g, "");
+  const normalizedPin = normalizePinInput(document.getElementById("authPinInput").value);
   const pinHint = (document.getElementById("authPinHintInput")?.value || "").trim().slice(0, 16);
 
   if (name.length < 1) {
     showAuthError("請先輸入您的名稱（至少 1 個字）才能進入喔！");
     return;
   }
-  if (pin4.length !== 4) {
-    showAuthError("請設定剛好 4 個數字的「私密通關密碼」，保護您的運動紀錄不被他人冒用。");
+  if (!/^\d{4}$/.test(normalizedPin)) {
+    showAuthError("請設定剛好 4 個數字（0-9）的「私密通關密碼」，保護您的運動紀錄不被他人冒用。");
     return;
   }
-  if (/\d{4}/.test(pinHint)) {
+  if (/\d{4}/.test(normalizePinInput(pinHint))) {
     showAuthError("為了保護您的密碼安全，「忘記密碼小提示」請不要直接填寫 4 位數字喔！");
     return;
   }
@@ -380,12 +510,14 @@ export async function submitAuthGate() {
   pendingName = name;
   pendingNickname = nickname;
   pendingPinHint = pinHint;
-  pendingVaultKey = await computeVaultKey(name, pin4);
+  pendingVaultKey = await computeVaultKey(name, normalizedPin);
   pendingRosterMatches = [];
 
   try {
+    if (pendingLogoutPromise) await pendingLogoutPromise;
+
     if (!navigator.onLine) {
-      await finishNewRegistration(name, nickname, pendingVaultKey, "01", "offline_local", pinHint);
+      await finishNewRegistration(name, nickname, pendingVaultKey, "01", "offline_local", pinHint, true);
       return;
     }
 
@@ -397,7 +529,7 @@ export async function submitAuthGate() {
       getDocs(query(rosterCollection, where("name", "==", name)))
     ]);
 
-    if (vaultSnap.exists()) {
+    if (vaultSnap.exists() && !vaultSnap.data().revoked) {
       clearFailedGuesses();
       const recovered = vaultSnap.data();
       if (nickname && !recovered.nickname) recovered.nickname = nickname;
@@ -407,12 +539,13 @@ export async function submitAuthGate() {
       return;
     }
 
-    if (rosterSnap.empty) {
+    const matches = deduplicateRosterByAccount(rosterSnap.docs.map((d) => d.data()));
+    if (matches.length === 0) {
       clearFailedGuesses();
-      await finishNewRegistration(name, nickname, pendingVaultKey, "01", user.uid, pinHint);
+      await finishNewRegistration(name, nickname, pendingVaultKey, "01", user.uid, pinHint, false);
     } else {
       // 有同名但密碼不符：展開二選一分流面板，不洩漏任何私密資訊（僅顯示使用者自設的安全提示語）
-      pendingRosterMatches = deduplicateRosterByAccount(rosterSnap.docs.map((d) => d.data()));
+      pendingRosterMatches = matches;
       const listEl = document.getElementById("collisionList");
       listEl.innerHTML = pendingRosterMatches
         .slice(0, 5)
@@ -429,7 +562,9 @@ export async function submitAuthGate() {
         .join("");
 
       const colPanel = document.getElementById("collisionPanel");
-      document.getElementById("collisionPinInput").value = "";
+      const colInput = document.getElementById("collisionPinInput");
+      if (colInput) colInput.value = "";
+      resetInputPinMask("collisionPinInput", "btnToggleCollisionPinVis");
       colPanel.classList.remove("hidden");
       requestAnimationFrame(() => colPanel.scrollIntoView({ behavior: "smooth", block: "nearest" }));
     }
@@ -456,9 +591,13 @@ export async function claimExistingProfile() {
     return;
   }
 
-  const retryPin = document.getElementById("collisionPinInput").value.trim().replace(/\D/g, "");
-  if (retryPin.length !== 4) {
-    showAuthError("請輸入 4 個數字的私密通關密碼進行驗證。");
+  const retryPin = normalizePinInput(document.getElementById("collisionPinInput").value);
+  if (!/^\d{4}$/.test(retryPin)) {
+    showAuthError("請輸入 4 個數字（0-9）的私密通關密碼進行驗證。");
+    return;
+  }
+  if (!navigator.onLine) {
+    showAuthError("目前處於離線狀態，恢復連線後即可驗證找回雲端資料。");
     return;
   }
 
@@ -467,11 +606,12 @@ export async function claimExistingProfile() {
   btn.textContent = "⏳ 驗證中...";
 
   try {
+    if (pendingLogoutPromise) await pendingLogoutPromise;
     const user = await ensureAnonymousAuth();
     const key = await computeVaultKey(pendingName, retryPin);
     const snap = await getDoc(doc(db, "recovery_vault", key));
 
-    if (snap.exists()) {
+    if (snap.exists() && !snap.data().revoked) {
       clearFailedGuesses();
       enterAppWithProfile({ ...snap.data(), uid: user.uid, vaultKey: key });
       syncProfileToCloud();
@@ -494,22 +634,31 @@ export async function claimExistingProfile() {
 export async function createDistinctProfile() {
   vibrateTap(25);
   showAuthError("");
+  if (!navigator.onLine) {
+    showAuthError("目前處於離線狀態，恢復連線後即可建立新的同名資料。");
+    return;
+  }
   const btn = document.getElementById("btnCreateDistinct");
   btn.disabled = true;
   btn.textContent = "⏳ 建立新資料中...";
 
   try {
+    if (pendingLogoutPromise) await pendingLogoutPromise;
     const user = await ensureAnonymousAuth();
     // 雙重確認此密碼組合未被搶先建立，絕不覆蓋他人資料
-    const checkSnap = await getDoc(doc(db, "recovery_vault", pendingVaultKey));
-    if (checkSnap.exists()) {
+    const [checkSnap, rosterSnap] = await Promise.all([
+      getDoc(doc(db, "recovery_vault", pendingVaultKey)),
+      getDocs(query(rosterCollection, where("name", "==", pendingName)))
+    ]);
+    if (checkSnap.exists() && !checkSnap.data().revoked) {
       showAuthError("這組 4 碼密碼已被同名鄰居使用，請回到上方改設另一組 4 個數字！");
       return;
     }
 
-    const nextTag = allocateNextPublicTag(pendingRosterMatches);
+    const latestMatches = deduplicateRosterByAccount(rosterSnap.docs.map((d) => d.data()));
+    const nextTag = allocateNextPublicTag(latestMatches.length > 0 ? latestMatches : pendingRosterMatches);
     clearFailedGuesses();
-    await finishNewRegistration(pendingName, pendingNickname, pendingVaultKey, nextTag, user.uid, pendingPinHint);
+    await finishNewRegistration(pendingName, pendingNickname, pendingVaultKey, nextTag, user.uid, pendingPinHint, false);
     alert(`歡迎加入！系統已配發公開區分編號「#${nextTag}」供鄰居辨識同名，您的私密 4 碼通關密碼已安全加密。`);
   } catch (err) {
     showAuthError("建立新資料失敗，請檢查網路連線後再試。");
@@ -519,7 +668,7 @@ export async function createDistinctProfile() {
   }
 }
 
-async function finishNewRegistration(name, nickname, vaultKey, publicTag, uid, pinHint = "") {
+async function finishNewRegistration(name, nickname, vaultKey, publicTag, uid, pinHint = "", needsCloudReconcile = false) {
   const accountId = "acc_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const profile = {
     uid,
@@ -535,7 +684,8 @@ async function finishNewRegistration(name, nickname, vaultKey, publicTag, uid, p
     lastCheckinDate: "",
     totalMinutes: 0,
     checkinDates: [],
-    cheersGiven: 0
+    cheersGiven: 0,
+    needsCloudReconcile
   };
   enterAppWithProfile(profile);
   await syncProfileToCloud();
@@ -551,12 +701,15 @@ function enterAppWithProfile(profile) {
     nickname: profile.nickname || "",
     pinHint: profile.pinHint || "",
     equippedBadgeId: profile.equippedBadgeId || getHighestAutoBadgeId(profile),
+    metaSeq: Number(profile.metaSeq) || 1,
     streakDays: Number(profile.streakDays) || 0,
     maxStreakDays: Math.max(Number(profile.maxStreakDays) || 0, Number(profile.streakDays) || 0),
     lastCheckinDate: profile.lastCheckinDate || "",
     totalMinutes: Number(profile.totalMinutes) || 0,
     checkinDates: Array.isArray(profile.checkinDates) ? profile.checkinDates : [],
-    cheersGiven: Number(profile.cheersGiven) || 0
+    cheersGiven: Number(profile.cheersGiven) || 0,
+    needsCloudReconcile: Boolean(profile.needsCloudReconcile),
+    localUpdatedAt: Number(profile.localUpdatedAt) || Date.now()
   };
 
   saveProfileLocal();
@@ -632,12 +785,8 @@ export function openProfileModal() {
   const hintInput = document.getElementById("editPinHintInput");
   if (hintInput) hintInput.value = currentProfile.pinHint || "";
   const newPinInput = document.getElementById("editNewPinInput");
-  if (newPinInput) {
-    newPinInput.value = "";
-    newPinInput.classList.add("pin-masked");
-  }
-  const newPinBtn = document.getElementById("btnToggleNewPinVis");
-  if (newPinBtn) newPinBtn.textContent = "👁️ 顯示";
+  if (newPinInput) newPinInput.value = "";
+  resetInputPinMask("editNewPinInput", "btnToggleNewPinVis");
   const resetMsg = document.getElementById("pinResetMsg");
   if (resetMsg) {
     resetMsg.classList.add("hidden");
@@ -661,15 +810,18 @@ export async function updatePinAndHint() {
   vibrateTap(25);
   if (!currentProfile) return;
   const hint = (document.getElementById("editPinHintInput")?.value || "").trim().slice(0, 16);
-  const rawNewPin = (document.getElementById("editNewPinInput")?.value || "").trim();
-  const cleanPin = rawNewPin.replace(/\D/g, "");
+  const rawNewPin = normalizePinInput(document.getElementById("editNewPinInput")?.value || "");
 
-  if (/\d{4}/.test(hint)) {
+  if (/\d{4}/.test(normalizePinInput(hint))) {
     showPinResetMsg("為了保護安全，提示語請勿直接填寫 4 位數字喔！", true);
     return;
   }
-  if (rawNewPin.length > 0 && cleanPin.length !== 4) {
+  if (rawNewPin.length > 0 && !/^\d{4}$/.test(rawNewPin)) {
     showPinResetMsg("新密碼必須是剛好 4 個數字（若只想改提示語請留空）。", true);
+    return;
+  }
+  if (rawNewPin.length === 4 && !navigator.onLine) {
+    showPinResetMsg("變更 4 碼通關密碼需要連網以驗證並保護雲端帳號，請先恢復連線後再試。", true);
     return;
   }
 
@@ -681,30 +833,43 @@ export async function updatePinAndHint() {
 
   try {
     const oldVaultKey = currentProfile.vaultKey || "";
-    if (cleanPin.length === 4) {
-      const newVaultKey = await computeVaultKey(currentProfile.name, cleanPin);
-      if (navigator.onLine && newVaultKey !== oldVaultKey) {
-        await ensureAnonymousAuth();
-        const clashSnap = await getDoc(doc(db, "recovery_vault", newVaultKey));
-        if (clashSnap.exists() && clashSnap.data().accountId !== currentProfile.accountId) {
-          showPinResetMsg("這組 4 碼已被同名鄰居使用，請換另一組 4 個數字！", true);
-          return;
+    let user = null;
+    if (rawNewPin.length === 4) {
+      const newVaultKey = await computeVaultKey(currentProfile.name, rawNewPin);
+      if (navigator.onLine) {
+        user = await ensureAnonymousAuth();
+        if (newVaultKey !== oldVaultKey) {
+          const clashSnap = await getDoc(doc(db, "recovery_vault", newVaultKey));
+          if (clashSnap.exists() && !clashSnap.data().revoked && clashSnap.data().accountId !== currentProfile.accountId) {
+            showPinResetMsg("這組 4 碼已被同名鄰居使用，請換另一組 4 個數字！", true);
+            return;
+          }
         }
       }
       currentProfile.vaultKey = newVaultKey;
-      // 嘗試移除舊保險箱雜湊（若規則不允許 delete 則靜默略過）
-      if (navigator.onLine && oldVaultKey && oldVaultKey !== newVaultKey) {
-        deleteDoc(doc(db, "recovery_vault", oldVaultKey)).catch(() => {});
-      }
     }
 
     currentProfile.pinHint = hint;
-    saveProfileLocal();
+    currentProfile.metaSeq = (Number(currentProfile.metaSeq) || 1) + 1;
+    saveProfileLocal(true);
     await syncProfileToCloud();
+
+    // 以合法更新標記作廢舊保險箱雜湊（遵守 Firestore allow delete: if false 規則）
+    if (navigator.onLine && rawNewPin.length === 4 && oldVaultKey && oldVaultKey !== currentProfile.vaultKey) {
+      const activeUser = user || (await ensureAnonymousAuth());
+      await setDoc(doc(db, "recovery_vault", oldVaultKey), {
+        ownerUid: activeUser.uid,
+        accountId: currentProfile.accountId,
+        name: currentProfile.name,
+        revoked: true,
+        revokedAt: serverTimestamp()
+      }).catch(() => {});
+    }
 
     const newPinInput = document.getElementById("editNewPinInput");
     if (newPinInput) newPinInput.value = "";
-    showPinResetMsg(cleanPin.length === 4 ? "✅ 新的 4 碼通關密碼與提示語已更新並同步至雲端！" : "✅ 密碼小提示已更新並同步至雲端！", false);
+    resetInputPinMask("editNewPinInput", "btnToggleNewPinVis");
+    showPinResetMsg(rawNewPin.length === 4 ? "✅ 新的 4 碼通關密碼與提示語已更新並同步至雲端！" : "✅ 密碼小提示已更新並同步至雲端！", false);
   } catch (err) {
     showPinResetMsg("雲端同步發生錯誤，請確認網路連線後再試一次。", true);
   } finally {
@@ -761,12 +926,45 @@ function renderProfileModalContent() {
 
 document.getElementById("editNicknameInput").addEventListener("input", renderProfileModalPreview);
 
+["authNameInput", "authPinInput"].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener("input", () => {
+      document.getElementById("collisionPanel")?.classList.add("hidden");
+      showAuthError("");
+    });
+  }
+});
+
+["authNameInput", "authPinInput", "authPinHintInput"].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitAuthGate();
+      }
+    });
+  }
+});
+
+const collisionPinEl = document.getElementById("collisionPinInput");
+if (collisionPinEl) {
+  collisionPinEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      claimExistingProfile();
+    }
+  });
+}
+
 export async function saveProfileEdits() {
   vibrateTap();
   if (!currentProfile) return;
   currentProfile.nickname = document.getElementById("editNicknameInput").value.trim().slice(0, 8);
   currentProfile.equippedBadgeId = modalSelectedBadgeId;
-  saveProfileLocal();
+  currentProfile.metaSeq = (Number(currentProfile.metaSeq) || 1) + 1;
+  saveProfileLocal(true);
   updateAllProfileUI();
   callbacks.onProfileEdited();
   closeProfileModal();
@@ -783,16 +981,27 @@ export function logoutToAuthGate() {
   closeProfileModal();
   localStorage.removeItem(PROFILE_STORAGE_KEY);
   currentProfile = null;
+  pendingName = "";
+  pendingNickname = "";
+  pendingPinHint = "";
+  pendingVaultKey = "";
+  pendingRosterMatches = [];
   document.getElementById("appShell").classList.add("hidden");
   document.getElementById("collisionPanel").classList.add("hidden");
   document.getElementById("authNameInput").value = "";
   document.getElementById("authNicknameInput").value = "";
   document.getElementById("authPinInput").value = "";
+  document.getElementById("collisionPinInput").value = "";
   const hintInput = document.getElementById("authPinHintInput");
   if (hintInput) hintInput.value = "";
+  resetInputPinMask("authPinInput", "btnTogglePinVis");
+  resetInputPinMask("collisionPinInput", "btnToggleCollisionPinVis");
   syncAuthChipHighlight();
   showAuthError("");
   document.getElementById("authGate").classList.remove("hidden");
+  pendingLogoutPromise = resetAnonymousAuthSession().finally(() => {
+    pendingLogoutPromise = null;
+  });
 }
 
 export async function bootAuth() {
@@ -805,20 +1014,31 @@ export async function bootAuth() {
       }
       enterAppWithProfile(saved);
 
-      // 背景從私人檔案同步最新進度（核對 accountId，避免同裝置切換不同帳號時誤合併他人紀錄）
-      if (navigator.onLine && currentProfile.uid) {
-        const snap = await getDoc(doc(db, "profiles", currentProfile.uid)).catch(() => null);
-        if (snap && snap.exists()) {
-          const cloud = snap.data();
-          if (!cloud.accountId || cloud.accountId === currentProfile.accountId) {
-            currentProfile.totalMinutes = Math.max(currentProfile.totalMinutes, Number(cloud.totalMinutes) || 0);
-            currentProfile.maxStreakDays = Math.max(currentProfile.maxStreakDays, Number(cloud.maxStreakDays) || 0);
-            currentProfile.cheersGiven = Math.max(currentProfile.cheersGiven, Number(cloud.cheersGiven) || 0);
-            currentProfile.checkinDates = Array.from(new Set([...(currentProfile.checkinDates || []), ...(cloud.checkinDates || [])])).sort().slice(-60);
-            if ((cloud.lastCheckinDate || "") > (currentProfile.lastCheckinDate || "")) {
-              currentProfile.lastCheckinDate = cloud.lastCheckinDate;
-              currentProfile.streakDays = Number(cloud.streakDays) || currentProfile.streakDays;
+      // 背景從私人檔案與私密保險箱同步最新進度（支援跨裝置進度合併並核對 accountId）
+      if (navigator.onLine && currentProfile) {
+        if (currentProfile.needsCloudReconcile) {
+          await syncProfileToCloud();
+        } else {
+          const queries = [];
+          if (currentProfile.uid && currentProfile.uid !== "offline_local") {
+            queries.push(getDoc(doc(db, "profiles", currentProfile.uid)).catch(() => null));
+          } else {
+            queries.push(Promise.resolve(null));
+          }
+          if (currentProfile.vaultKey) {
+            queries.push(getDoc(doc(db, "recovery_vault", currentProfile.vaultKey)).catch(() => null));
+          } else {
+            queries.push(Promise.resolve(null));
+          }
+          const [profSnap, vaultSnap] = await Promise.all(queries);
+          let updatedFromCloud = false;
+          [profSnap, vaultSnap].forEach((snap) => {
+            if (snap && snap.exists()) {
+              mergeCloudIntoProfile(snap.data(), { allowIdentityAdopt: false, additiveOfflineMinutes: false });
+              updatedFromCloud = true;
             }
+          });
+          if (updatedFromCloud && currentProfile) {
             saveProfileLocal();
             updateAllProfileUI();
           }

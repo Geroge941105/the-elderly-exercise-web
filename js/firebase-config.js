@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getAuth, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, collection } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -35,4 +35,16 @@ export async function ensureAnonymousAuth() {
       });
   }
   return authPromise;
+}
+
+/** 登出匿名身分並重置快取 Promise，讓同裝置下一位登入者取得全新獨立 UID */
+export async function resetAnonymousAuthSession() {
+  authPromise = null;
+  if (auth.currentUser) {
+    try {
+      await signOut(auth);
+    } catch (e) {
+      // 離線或工作階段已失效時靜默忽略
+    }
+  }
 }

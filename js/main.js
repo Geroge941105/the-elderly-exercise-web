@@ -1,8 +1,10 @@
 import {
   registerAuthCallbacks,
+  getProfile,
   syncProfileToCloud,
   vibrateTap,
   togglePinVisibility,
+  toggleCollisionPinVisibility,
   toggleNewPinVisibility,
   pickAuthNickname,
   pickAuthPinHint,
@@ -17,7 +19,7 @@ import {
   closeProfileModal,
   logoutToAuthGate,
   bootAuth
-} from "./auth.js?v=20261208";
+} from "./auth.js?v=20261210";
 
 import {
   updateAudioControlsUI,
@@ -27,9 +29,9 @@ import {
   onVoiceSliderInput,
   stepVoiceVolume,
   scheduleVoicePreview
-} from "./audio.js?v=20261208";
+} from "./audio.js?v=20261210";
 
-import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261208";
+import { drawAchievementBadge, getLatestBadgeMeta, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261210";
 
 import {
   registerWorkoutCallbacks,
@@ -45,20 +47,22 @@ import {
   confirmStopWorkout,
   resetToHome,
   renderExercisePreviews
-} from "./workout.js?v=20261208";
+} from "./workout.js?v=20261210";
 
 import {
   registerSocialCallbacks,
   subscribeSocialWallOnce,
   publishToWall,
   setWallFilter,
-  renderSocialWall,
+  syncSocialForCurrentAccount,
+  clearSocialSessionState,
+  migrateOfflineQueueAccount,
   readPostAloud,
   loadMorePosts,
   toggleReaction,
   flushOfflinePostQueue,
   resetSocialPublishFlag
-} from "./social.js?v=20261208";
+} from "./social.js?v=20261210";
 
 /* =========================================
    字體大小無障礙切換與離線／PWA 狀態
@@ -80,8 +84,12 @@ function toggleFontSize() {
 function updateOnlineStatus() {
   document.getElementById("offlineBanner").classList.toggle("hidden", navigator.onLine);
   if (navigator.onLine) {
-    flushOfflinePostQueue();
-    syncProfileToCloud();
+    Promise.resolve(syncProfileToCloud()).then(() => {
+      flushOfflinePostQueue();
+      if (document.getElementById("sectionSocial").classList.contains("active")) {
+        subscribeSocialWallOnce();
+      }
+    });
   }
 }
 
@@ -92,13 +100,17 @@ function switchTab(tabName) {
   }
   if (tabName === "exercise") {
     document.getElementById("socialPausedBanner").classList.add("hidden");
+  } else if (tabName === "social") {
+    subscribeSocialWallOnce();
   }
 
   document.getElementById("tabExercise").classList.toggle("active", tabName === "exercise");
   document.getElementById("tabSocial").classList.toggle("active", tabName === "social");
   document.getElementById("sectionExercise").classList.toggle("active", tabName === "exercise");
   document.getElementById("sectionSocial").classList.toggle("active", tabName === "social");
-  document.getElementById("mainContainer").classList.toggle("workout-wide", tabName === "exercise" && isWorkoutInProgress());
+  const isActiveMode = tabName === "exercise" && isWorkoutInProgress();
+  document.getElementById("mainContainer").classList.toggle("workout-wide", isActiveMode);
+  document.body.classList.toggle("workout-mode", isActiveMode);
 }
 
 /* =========================================
@@ -106,17 +118,26 @@ function switchTab(tabName) {
    ========================================= */
 registerAuthCallbacks({
   onEnterApp: () => {
+    syncSocialForCurrentAccount();
     subscribeSocialWallOnce();
-    renderSocialWall();
-    flushOfflinePostQueue();
+    if (!getProfile()?.needsCloudReconcile) {
+      flushOfflinePostQueue();
+    }
   },
   onProfileEdited: () => {
-    if (!document.getElementById("viewComplete").classList.contains("hidden")) {
+    if (!document.getElementById("viewComplete").classList.contains("hidden") && getLatestBadgeMeta().minutes > 0) {
       drawAchievementBadge();
     }
   },
   onBeforeLogout: () => {
     if (isWorkoutInProgress()) confirmStopWorkout();
+    resetToHome();
+    switchTab("exercise");
+    clearSocialSessionState();
+  },
+  onAccountReconciled: (oldAccountId, newAccountId) => {
+    migrateOfflineQueueAccount(oldAccountId, newAccountId);
+    flushOfflinePostQueue();
   }
 });
 
@@ -133,6 +154,7 @@ registerSocialCallbacks({
 // 綁定全域函式供 HTML 按鈕呼叫
 Object.assign(window, {
   togglePinVisibility,
+  toggleCollisionPinVisibility,
   toggleNewPinVisibility,
   pickAuthNickname,
   pickAuthPinHint,

@@ -8,7 +8,7 @@ import {
   escapeHtml,
   vibrateTap,
   getLocalDateStr
-} from "./auth.js?v=20261208";
+} from "./auth.js?v=20261210";
 import {
   initAudioContext,
   prewarmSpeech,
@@ -20,8 +20,8 @@ import {
   setWorkoutAudioState,
   startSpeechKeepAlive,
   stopSpeechKeepAlive
-} from "./audio.js?v=20261208";
-import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261208";
+} from "./audio.js?v=20261210";
+import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261210";
 
 const CHAIR_SEAT_SVG = `
   <rect x="46" y="132" width="108" height="14" rx="5" fill="#64748B"/>
@@ -403,13 +403,15 @@ export function startWorkout(modeKey) {
   setWorkoutAudioState({ active: true, paused: false });
   callbacks.onWorkoutStart();
 
-  document.getElementById("workoutAudioDetails").open = window.innerWidth >= 768;
+  document.getElementById("workoutAudioDetails").open = window.innerWidth >= 768 && window.innerHeight >= 820;
   updatePauseUI();
   document.getElementById("mainContainer").classList.add("workout-wide");
+  document.body.classList.add("workout-mode");
   document.getElementById("socialPausedBanner").classList.add("hidden");
   document.getElementById("viewSelect").classList.add("hidden");
   document.getElementById("viewComplete").classList.add("hidden");
   document.getElementById("viewActive").classList.remove("hidden");
+  try { window.scrollTo(0, 0); } catch (e) {}
 
   requestWakeLock();
   updateAudioControlsUI();
@@ -653,9 +655,14 @@ function finishWorkout() {
   setWorkoutAudioState({ active: false, paused: false });
   releaseWakeLock();
   document.getElementById("mainContainer").classList.remove("workout-wide");
+  document.body.classList.remove("workout-mode");
   document.getElementById("socialPausedBanner").classList.add("hidden");
 
   const profile = getProfile();
+  if (!profile) {
+    resetToHome();
+    return;
+  }
   const todayStr = getLocalDateStr(0);
   const yesterdayStr = getLocalDateStr(-1);
   const todayDisplayStr = new Date().toLocaleDateString("zh-TW");
@@ -718,9 +725,12 @@ function finishWorkout() {
 
     profile.maxStreakDays = Math.max(profile.maxStreakDays || 0, profile.streakDays || 0);
     const newAutoId = getHighestAutoBadgeId(profile);
-    if (newAutoId !== prevAutoId) profile.equippedBadgeId = newAutoId;
+    if (newAutoId !== prevAutoId) {
+      profile.equippedBadgeId = newAutoId;
+      profile.metaSeq = (Number(profile.metaSeq) || 1) + 1;
+    }
 
-    saveProfileLocal();
+    saveProfileLocal(true);
     syncProfileToCloud();
   }
 
@@ -749,6 +759,7 @@ function finishWorkout() {
 
 export function resetToHome() {
   document.getElementById("mainContainer").classList.remove("workout-wide");
+  document.body.classList.remove("workout-mode");
   document.getElementById("viewSelect").classList.remove("hidden");
   document.getElementById("viewActive").classList.add("hidden");
   document.getElementById("viewComplete").classList.add("hidden");
@@ -778,7 +789,7 @@ export function renderExercisePreviews() {
           return `
             <div class="preview-pose-card ${sec.accentClass}">
               <div class="preview-pose-svg" aria-hidden="true">${svgHtml}</div>
-              <div class="preview-pose-name">${idx + 1}. ${cleanName}</div>
+              <div class="preview-pose-name">${idx + 1}. ${escapeHtml(cleanName)}</div>
             </div>
           `;
         })

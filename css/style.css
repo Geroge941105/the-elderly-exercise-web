@@ -154,13 +154,22 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 
 .inline-pin-input {
   flex: 1;
-  min-width: 120px;
+  min-width: 110px;
   padding: 10px 12px;
   font-size: 1.1rem;
   border: 2px solid var(--text-main);
   border-radius: 10px;
   background-color: #FFFFFF;
 }
+
+.collision-claim-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.collision-claim-row .pin-input-wrap { flex: 1.25 1 200px; }
+.collision-claim-row .btn-large { flex: 0.85 1 135px; }
 
 .form-hint { font-size: 0.88rem; color: var(--text-sub); margin-top: 5px; }
 
@@ -1377,6 +1386,7 @@ footer {
 .hidden { display: none !important; }
 
 @media (max-width: 480px) {
+  .nav-btn { padding: 11px 6px; font-size: 1.02rem; white-space: nowrap; }
   .card { padding: 14px; }
   .mode-btn { padding: 14px; }
   .vol-step-btn { width: 34px; height: 34px; font-size: 1.15rem; }
@@ -1385,4 +1395,56 @@ footer {
   .btn-large { padding: 12px 10px; font-size: 1.02rem; min-width: 110px; }
   .react-btn { font-size: 0.9rem; padding: 10px 3px; }
   .week-dot { width: 30px; height: 30px; font-size: 0.9rem; }
+}
+
+@media (min-width: 768px) and (max-height: 920px) {
+  body.workout-mode header { padding: 8px 14px; }
+  body.workout-mode header h1 { font-size: 1.24rem; margin-bottom: 2px; }
+  body.workout-mode .header-user-bar { padding: 4px 10px; margin: 2px auto 6px; }
+  body.workout-mode .header-status-row { gap: 6px; }
+  body.workout-mode .streak-pill,
+  body.workout-mode .minutes-pill,
+  body.workout-mode .personalize-btn { padding: 3px 10px; font-size: 0.85rem; }
+  body.workout-mode nav { margin-top: 8px; }
+  body.workout-mode .nav-btn { padding: 9px 10px; font-size: 1.05rem; }
+  body.workout-mode main.workout-wide { margin: 8px auto; }
+  #mainContainer.workout-wide #viewActive,
+  body.workout-mode #viewActive { padding: 14px 18px; margin-bottom: 8px; }
+  body.workout-mode .workout-header { margin-bottom: 6px; }
+  body.workout-mode #exerciseTitle { font-size: 1.3rem !important; margin-bottom: 6px !important; }
+  body.workout-mode .carousel-box { padding: 10px 12px; margin-bottom: 8px; }
+  body.workout-mode .pose-top-row { min-height: 34px; margin-bottom: 4px; }
+  body.workout-mode .svg-stage { width: clamp(148px, 24vh, 195px); height: clamp(148px, 24vh, 195px); }
+  body.workout-mode .instruction-text { padding: 8px 12px; font-size: 1.05rem; line-height: 1.4; }
+  body.workout-mode .timer-display { font-size: 2.75rem; margin: 2px 0 6px; }
+  body.workout-mode .workout-audio-details { padding: 8px 10px; }
+  body.workout-mode .workout-audio-details .audio-channels { margin-top: 6px !important; }
+  body.workout-mode .workout-audio-details .channel-box { padding: 8px 10px; }
+  body.workout-mode .workout-audio-details .audio-toggle-btn { padding: 7px 10px; margin-bottom: 6px; }
+  body.workout-mode footer { display: none; }
+}
+
+@media (min-width: 768px) and (max-height: 780px) {
+  body.workout-mode header { padding: 6px 12px; }
+  body.workout-mode header h1 { display: none; }
+  body.workout-mode nav { margin-top: 6px; }
+  body.workout-mode .nav-btn { padding: 7px 10px; font-size: 0.98rem; }
+  body.workout-mode main.workout-wide { margin: 6px auto; }
+  #mainContainer.workout-wide #viewActive,
+  body.workout-mode #viewActive { padding: 10px 16px; }
+  body.workout-mode .paused-banner { padding: 5px 10px; margin-bottom: 6px; font-size: 0.95rem; }
+  body.workout-mode .carousel-box { padding: 8px 10px; margin-bottom: 6px; }
+  body.workout-mode .svg-stage { width: clamp(132px, 21vh, 174px); height: clamp(132px, 21vh, 174px); }
+  body.workout-mode .instruction-text { padding: 6px 10px; font-size: 0.98rem; }
+  body.workout-mode .timer-display { font-size: 2.5rem; }
+  body.workout-mode .action-row .btn-large { padding: 10px 10px; font-size: 1rem; }
+}
+
+@media (min-width: 768px) and (max-height: 460px) {
+  body.workout-mode header { display: none; }
+  body.workout-mode nav { margin-top: 6px; }
+  body.workout-mode .nav-btn { padding: 7px 8px; font-size: 0.95rem; }
+  body.workout-mode .svg-stage { width: 120px; height: 120px; }
+  body.workout-mode .btn-large { padding: 10px 8px; font-size: 0.95rem; }
+  body.workout-mode .timer-display { font-size: 2.2rem; }
 }

@@ -1,4 +1,4 @@
-import { vibrateTap } from "./auth.js?v=20261208";
+import { vibrateTap } from "./auth.js?v=20261210";
 
 function clamp01(num) {
   return Number.isFinite(num) ? Math.min(1, Math.max(0, num)) : 0.5;
@@ -11,6 +11,7 @@ let speechRate = localStorage.getItem("usr_speech_rate") === "slow" ? 0.76 : 0.9
 let workoutState = { active: false, paused: false };
 
 let sharedAudioCtx = null;
+let audioUnlocked = false;
 let voicePreviewTimer = null;
 
 // 防止長時運動後半段語音被垃圾回收或吞音
@@ -38,6 +39,14 @@ export function initAudioContext() {
     }
     if (sharedAudioCtx && sharedAudioCtx.state === "suspended") {
       sharedAudioCtx.resume().catch(() => {});
+    }
+    if (sharedAudioCtx && !audioUnlocked) {
+      const buf = sharedAudioCtx.createBuffer(1, 1, 22050);
+      const src = sharedAudioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(sharedAudioCtx.destination);
+      src.start(0);
+      audioUnlocked = true;
     }
   } catch (e) {}
   return sharedAudioCtx;
@@ -182,6 +191,28 @@ export function speakText(text, _audioKey = null, options = {}) {
   speakWithTTS(text, null, options);
 }
 
+function speakUtteranceNow(text, vol) {
+  try {
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "zh-TW";
+    if (!zhTwVoice) loadZhTwVoice();
+    if (zhTwVoice) u.voice = zhTwVoice;
+    u.rate = speechRate;
+    u.pitch = 1.05;
+    u.volume = clamp01(vol);
+
+    const cleanup = () => {
+      activeUtterances = activeUtterances.filter((x) => x !== u);
+    };
+    u.onend = cleanup;
+    u.onerror = cleanup;
+
+    activeUtterances.push(u);
+    window.speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
 export function speakWithTTS(text, forceVol = null, options = {}) {
   const { interrupt = true } = options;
   const vol = forceVol !== null ? forceVol : userVoiceVol;
@@ -192,32 +223,18 @@ export function speakWithTTS(text, forceVol = null, options = {}) {
   try {
     if (speakDelayTimer) { clearTimeout(speakDelayTimer); speakDelayTimer = null; }
     if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-    if (interrupt && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+    const wasBusy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+    if (interrupt && wasBusy) {
       window.speechSynthesis.cancel();
+      speakDelayTimer = setTimeout(() => {
+        speakDelayTimer = null;
+        speakUtteranceNow(text, vol);
+      }, 85);
+      return;
     }
 
-    speakDelayTimer = setTimeout(() => {
-      speakDelayTimer = null;
-      try {
-        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = "zh-TW";
-        if (!zhTwVoice) loadZhTwVoice();
-        if (zhTwVoice) u.voice = zhTwVoice;
-        u.rate = speechRate;
-        u.pitch = 1.05;
-        u.volume = clamp01(vol);
-
-        const cleanup = () => {
-          activeUtterances = activeUtterances.filter((x) => x !== u);
-        };
-        u.onend = cleanup;
-        u.onerror = cleanup;
-
-        activeUtterances.push(u);
-        window.speechSynthesis.speak(u);
-      } catch (e) {}
-    }, 50);
+    // 未被打斷時於點擊同一事件迴圈內同步呼叫 speak()，保留 iOS Safari／LINE 內建瀏覽器手勢解鎖
+    speakUtteranceNow(text, vol);
   } catch (e) {}
 }
 

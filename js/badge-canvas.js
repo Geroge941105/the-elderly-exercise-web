@@ -1,4 +1,4 @@
-import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261208";
+import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261210";
 
 let latestBadgeDataUrl = "";
 let latestBadgeMeta = { streakDays: 1, routineName: "", dateStr: "", minutes: 0 };
@@ -501,7 +501,7 @@ export function drawAchievementBadge(meta = latestBadgeMeta) {
   ctx.textAlign = "center";
   ctx.fillStyle = pal.metalLight;
   ctx.font = "900 18px sans-serif";
-  ctx.fillText(`★  數位社會處方｜健康運動榮譽獎章  ★`, W / 2, 50);
+  ctx.fillText(`★  健康動一動｜榮譽運動獎章  ★`, W / 2, 50);
 
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "900 26px sans-serif";
