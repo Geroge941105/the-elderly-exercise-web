@@ -21,9 +21,9 @@ import {
   vibrateTap,
   saveProfileLocal,
   syncProfileToCloud
-} from "./auth.js?v=20261207";
-import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261207";
-import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261207";
+} from "./auth.js?v=20261208";
+import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261208";
+import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261208";
 
 const WALL_PAGE_SIZE = 15;
 let wallFilter = "all";
@@ -252,7 +252,8 @@ export function renderSocialWall() {
   const filtered = combined.filter(({ data }) => {
     if (data.isDemo) return false;
     if (wallFilter === "mine" && profile) {
-      return data.accountId === profile.accountId || data.authorUid === profile.uid;
+      if (data.accountId) return data.accountId === profile.accountId;
+      return data.authorUid === profile.uid;
     }
     return true;
   });

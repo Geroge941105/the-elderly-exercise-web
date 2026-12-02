@@ -1,4 +1,4 @@
-import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261207";
+import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261208";
 
 let latestBadgeDataUrl = "";
 let latestBadgeMeta = { streakDays: 1, routineName: "", dateStr: "", minutes: 0 };
@@ -747,26 +747,35 @@ export async function shareBadge() {
   const fileName = `健康成就徽章_${profile.name}_連續${latestBadgeMeta.streakDays}天.png`;
   const shareText = `我是${profile.name}，今天在「健康動一動」完成了「${latestBadgeMeta.routineName}」，達成連續運動 ${latestBadgeMeta.streakDays} 天！`;
 
-  if (navigator.share && canvas && canvas.toBlob) {
+  // 同步預先檢查瀏覽器是否支援直接分享檔案；避免先 await toBlob 後再呼叫 window.open 遭彈出視窗封鎖
+  let canShareFile = false;
+  if (navigator.share && navigator.canShare && canvas && canvas.toBlob) {
+    try {
+      const probeFile = new File(["0"], fileName, { type: "image/png" });
+      canShareFile = navigator.canShare({ files: [probeFile] });
+    } catch (e) {
+      canShareFile = false;
+    }
+  }
+
+  if (canShareFile) {
     try {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       if (blob) {
         const file = new File([blob], fileName, { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            title: "健康動一動｜榮譽運動獎章",
-            text: shareText,
-            files: [file]
-          });
-          return;
-        }
+        await navigator.share({
+          title: "健康動一動｜榮譽運動獎章",
+          text: shareText,
+          files: [file]
+        });
+        return;
       }
     } catch (err) {
       if (err && err.name === "AbortError") return;
     }
   }
 
-  // 電腦版瀏覽器不支援直接附加圖片檔至原生分享時：自動下載獎章圖片並開啟 LINE 官方電腦版分享視窗
+  // 電腦版瀏覽器同步觸發下載獎章圖片並開啟 LINE 官方分享視窗（不觸發瀏覽器彈窗封鎖）
   downloadBadge();
   const pageUrl = location.href.startsWith("http") ? location.href.split("?")[0] : "https://geroge941105.github.io/the-elderly-exercise-web/";
   const lineShareUrl = `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(pageUrl)}&text=${encodeURIComponent(shareText)}`;

@@ -8,7 +8,7 @@ import {
   escapeHtml,
   vibrateTap,
   getLocalDateStr
-} from "./auth.js?v=20261207";
+} from "./auth.js?v=20261208";
 import {
   initAudioContext,
   prewarmSpeech,
@@ -20,8 +20,8 @@ import {
   setWorkoutAudioState,
   startSpeechKeepAlive,
   stopSpeechKeepAlive
-} from "./audio.js?v=20261207";
-import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261207";
+} from "./audio.js?v=20261208";
+import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261208";
 
 const CHAIR_SEAT_SVG = `
   <rect x="46" y="132" width="108" height="14" rx="5" fill="#64748B"/>
@@ -556,6 +556,7 @@ export function skipCurrentPhase() {
   if (isPaused) {
     isPaused = false;
     setWorkoutAudioState({ paused: false });
+    requestWakeLock();
     updatePauseUI();
   }
   advancePhase(true);

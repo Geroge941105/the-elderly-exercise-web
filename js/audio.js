@@ -1,4 +1,4 @@
-import { vibrateTap } from "./auth.js?v=20261207";
+import { vibrateTap } from "./auth.js?v=20261208";
 
 function clamp01(num) {
   return Number.isFinite(num) ? Math.min(1, Math.max(0, num)) : 0.5;

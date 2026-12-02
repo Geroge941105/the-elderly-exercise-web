@@ -17,7 +17,7 @@ import {
   closeProfileModal,
   logoutToAuthGate,
   bootAuth
-} from "./auth.js?v=20261207";
+} from "./auth.js?v=20261208";
 
 import {
   updateAudioControlsUI,
@@ -27,9 +27,9 @@ import {
   onVoiceSliderInput,
   stepVoiceVolume,
   scheduleVoicePreview
-} from "./audio.js?v=20261207";
+} from "./audio.js?v=20261208";
 
-import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261207";
+import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261208";
 
 import {
   registerWorkoutCallbacks,
@@ -45,7 +45,7 @@ import {
   confirmStopWorkout,
   resetToHome,
   renderExercisePreviews
-} from "./workout.js?v=20261207";
+} from "./workout.js?v=20261208";
 
 import {
   registerSocialCallbacks,
@@ -58,7 +58,7 @@ import {
   toggleReaction,
   flushOfflinePostQueue,
   resetSocialPublishFlag
-} from "./social.js?v=20261207";
+} from "./social.js?v=20261208";
 
 /* =========================================
    字體大小無障礙切換與離線／PWA 狀態
@@ -107,6 +107,7 @@ function switchTab(tabName) {
 registerAuthCallbacks({
   onEnterApp: () => {
     subscribeSocialWallOnce();
+    renderSocialWall();
     flushOfflinePostQueue();
   },
   onProfileEdited: () => {
