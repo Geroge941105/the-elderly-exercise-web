@@ -1037,7 +1037,8 @@ details.workout-audio-details summary::-webkit-details-marker { display: none; }
   color: var(--primary);
   cursor: pointer;
 }
-.preset-chip.selected, .preset-chip:hover { background-color: var(--primary); color: #FFFFFF; }
+.preset-chip:hover { background-color: #EFF6FF; color: var(--primary-dark); }
+.preset-chip.selected, .preset-chip.selected:hover { background-color: var(--primary); color: #FFFFFF; }
 
 .badge-picker-grid {
   display: grid;

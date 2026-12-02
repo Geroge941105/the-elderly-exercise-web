@@ -7,11 +7,40 @@ import {
   where,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { db, rosterCollection, ensureAnonymousAuth, resetAnonymousAuthSession } from "./firebase-config.js?v=20261210";
+import { db, rosterCollection, ensureAnonymousAuth, resetAnonymousAuthSession } from "./firebase-config.js?v=20261212";
 
 const VAULT_SALT = "usr_elderly_exercise_secret_v1";
 const LOCK_KEY = "usr_auth_cooldown_v1";
 const PROFILE_STORAGE_KEY = "usr_secure_profile_v2";
+const SAFE_PIN_HINTS = new Set([
+  "我的生日月日",
+  "手機後四碼",
+  "家裡門牌號碼",
+  "重要紀念日",
+  "家人或孫輩生日"
+]);
+
+function normalizeSafePinHint(val) {
+  const s = String(val || "").trim();
+  return SAFE_PIN_HINTS.has(s) ? s : "";
+}
+
+function formatDisplayedPinHint(rawHint) {
+  const s = String(rawHint || "").trim();
+  if (!s) return "";
+  if (SAFE_PIN_HINTS.has(s)) return s;
+  return "🔒（為保護隱私，系統已自動隱藏舊版含自訂／數字提示）";
+}
+
+function syncHintChipGroup(rowId, activeHint) {
+  const normalized = normalizeSafePinHint(activeHint);
+  document.querySelectorAll(`#${rowId} .preset-chip`).forEach((btn) => {
+    const val = btn.dataset.hint ?? "";
+    const isSel = val === normalized;
+    btn.classList.toggle("selected", isSel);
+    btn.setAttribute("aria-pressed", String(isSel));
+  });
+}
 
 /* =========================================
    稱號徽章定義與共用輔助工具
@@ -140,9 +169,13 @@ function sha256Fallback(ascii) {
 async function computeVaultKey(name, secretPin4) {
   const plain = `${name}::${secretPin4}::${VAULT_SALT}`;
   if (window.crypto && window.crypto.subtle) {
-    const buf = new TextEncoder().encode(plain);
-    const hashBuf = await window.crypto.subtle.digest("SHA-256", buf);
-    return Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    try {
+      const buf = new TextEncoder().encode(plain);
+      const hashBuf = await window.crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    } catch (e) {
+      // 若受限行動 WebView 不允許 WebCrypto，自動改用相容備援雜湊
+    }
   }
   return sha256Fallback(unescape(encodeURIComponent(plain)));
 }
@@ -185,6 +218,8 @@ let currentProfile = null;
 let pendingName = "";
 let pendingNickname = "";
 let pendingPinHint = "";
+let selectedAuthPinHint = "";
+let selectedEditPinHint = "";
 let pendingVaultKey = "";
 let pendingRosterMatches = [];
 let modalSelectedBadgeId = "newbie";
@@ -263,7 +298,7 @@ function mergeCloudIntoProfile(cloud, { allowIdentityAdopt = false, additiveOffl
       currentProfile.nickname = cloud.nickname || "";
     }
     if (cloud.pinHint !== undefined && (!currentProfile.pinHint || cloudMetaSeq > localMetaSeq || allowIdentityAdopt)) {
-      currentProfile.pinHint = cloud.pinHint || "";
+      currentProfile.pinHint = normalizeSafePinHint(cloud.pinHint);
     }
     if (cloud.equippedBadgeId) {
       currentProfile.equippedBadgeId = cloud.equippedBadgeId;
@@ -317,7 +352,7 @@ export async function syncProfileToCloud() {
       name: currentProfile.name,
       publicTag: currentProfile.publicTag,
       nickname: currentProfile.nickname || "",
-      pinHint: currentProfile.pinHint || "",
+      pinHint: normalizeSafePinHint(currentProfile.pinHint),
       equippedBadgeId: currentProfile.equippedBadgeId || "newbie",
       metaSeq: currentProfile.metaSeq || 1,
       streakDays: currentProfile.streakDays || 0,
@@ -336,7 +371,7 @@ export async function syncProfileToCloud() {
       name: currentProfile.name,
       publicTag: currentProfile.publicTag,
       nickname: currentProfile.nickname || "",
-      pinHint: currentProfile.pinHint || "",
+      pinHint: normalizeSafePinHint(currentProfile.pinHint),
       badgeLabel: badge.label,
       badgeCssClass: badge.cssClass,
       totalMinutes: currentProfile.totalMinutes || 0,
@@ -351,7 +386,7 @@ export async function syncProfileToCloud() {
         name: currentProfile.name,
         publicTag: currentProfile.publicTag,
         nickname: currentProfile.nickname || "",
-        pinHint: currentProfile.pinHint || "",
+        pinHint: normalizeSafePinHint(currentProfile.pinHint),
         equippedBadgeId: currentProfile.equippedBadgeId || "newbie",
         metaSeq: currentProfile.metaSeq || 1,
         streakDays: currentProfile.streakDays || 0,
@@ -374,6 +409,31 @@ export async function syncProfileToCloud() {
    ========================================= */
 function sanitizeName(str) {
   return String(str).trim().replace(/[\/\.\#\$\[\]\s]/g, "");
+}
+
+function formatAuthConnectionError(err) {
+  const code = err && err.code ? String(err.code) : "";
+  if (code === "auth/operation-not-allowed") {
+    return "Firebase 尚未啟用「匿名登入（Anonymous）」，請先到 Firebase Console → Authentication 開啟。";
+  }
+  if (code === "auth/network-request-failed" || code === "unavailable" || code === "deadline-exceeded") {
+    return `無法連上雲端伺服器（可能是 LINE 內建瀏覽器限制、VPN／廣告阻擋或手機時間未自動對時）。建議改用 Chrome／Safari 開啟，或切換行動網路／Wi-Fi 後再試。[代碼：${code}]`;
+  }
+  if (code === "auth/too-many-requests") {
+    return `同一網路短時間內報到過多次，系統暫時限流保護中。請稍候 1 分鐘，或切換 4G／5G 行動網路再試。[代碼：${code}]`;
+  }
+  if (code === "auth/unauthorized-domain") {
+    return `目前網址尚未加入 Firebase 授權網域清單，請通知管理者於控制台新增此網域。[代碼：${code}]`;
+  }
+  if (code === "auth/web-storage-unsupported") {
+    return `目前瀏覽器封鎖了網站儲存空間（例如無痕／封鎖所有 Cookie），請改用一般 Chrome 或 Safari 開啟。[代碼：${code}]`;
+  }
+  if (code === "permission-denied") {
+    return `雲端安全驗證被拒絕，請確認已套用新版 Firestore 規則，或檢查手機日期時間是否設定正確。[代碼：${code}]`;
+  }
+  return code
+    ? `安全連線失敗，請確認網路狀態、手機時間或改用 Chrome／Safari 開啟後再試。[代碼：${code}]`
+    : "安全連線失敗，請確認網路狀態，並確認已啟用 Firebase 匿名登入與新版 Firestore 規則。";
 }
 
 function showAuthError(msg) {
@@ -431,8 +491,14 @@ export function pickAuthNickname(nick) {
 
 export function pickAuthPinHint(hint) {
   vibrateTap();
-  const el = document.getElementById("authPinHintInput");
-  if (el) el.value = hint;
+  selectedAuthPinHint = normalizeSafePinHint(hint);
+  syncHintChipGroup("authPinHintPresetRow", selectedAuthPinHint);
+}
+
+export function pickEditPinHint(hint) {
+  vibrateTap();
+  selectedEditPinHint = normalizeSafePinHint(hint);
+  syncHintChipGroup("editPinHintPresetRow", selectedEditPinHint);
 }
 
 export function toggleNewPinVisibility() {
@@ -488,7 +554,7 @@ export async function submitAuthGate() {
   const name = sanitizeName(document.getElementById("authNameInput").value).slice(0, 10);
   const nickname = document.getElementById("authNicknameInput").value.trim().slice(0, 8);
   const normalizedPin = normalizePinInput(document.getElementById("authPinInput").value);
-  const pinHint = (document.getElementById("authPinHintInput")?.value || "").trim().slice(0, 16);
+  const pinHint = normalizeSafePinHint(selectedAuthPinHint);
 
   if (name.length < 1) {
     showAuthError("請先輸入您的名稱（至少 1 個字）才能進入喔！");
@@ -496,10 +562,6 @@ export async function submitAuthGate() {
   }
   if (!/^\d{4}$/.test(normalizedPin)) {
     showAuthError("請設定剛好 4 個數字（0-9）的「私密通關密碼」，保護您的運動紀錄不被他人冒用。");
-    return;
-  }
-  if (/\d{4}/.test(normalizePinInput(pinHint))) {
-    showAuthError("為了保護您的密碼安全，「忘記密碼小提示」請不要直接填寫 4 位數字喔！");
     return;
   }
 
@@ -532,6 +594,7 @@ export async function submitAuthGate() {
     if (vaultSnap.exists() && !vaultSnap.data().revoked) {
       clearFailedGuesses();
       const recovered = vaultSnap.data();
+      recovered.pinHint = normalizeSafePinHint(recovered.pinHint);
       if (nickname && !recovered.nickname) recovered.nickname = nickname;
       if (pinHint && !recovered.pinHint) recovered.pinHint = pinHint;
       enterAppWithProfile({ ...recovered, uid: user.uid, vaultKey: pendingVaultKey });
@@ -544,13 +607,14 @@ export async function submitAuthGate() {
       clearFailedGuesses();
       await finishNewRegistration(name, nickname, pendingVaultKey, "01", user.uid, pinHint, false);
     } else {
-      // 有同名但密碼不符：展開二選一分流面板，不洩漏任何私密資訊（僅顯示使用者自設的安全提示語）
+      // 有同名但密碼不符：展開二選一分流面板，不洩漏任何私密資訊（僅顯示白名單安全提示類別，並遮罩任何舊版數字提示）
       pendingRosterMatches = matches;
       const listEl = document.getElementById("collisionList");
       listEl.innerHTML = pendingRosterMatches
         .slice(0, 5)
         .map((p) => {
-          const hintLine = p.pinHint ? `<div class="collision-hint">💡 密碼提示：${escapeHtml(p.pinHint)}</div>` : "";
+          const safeHint = formatDisplayedPinHint(p.pinHint);
+          const hintLine = safeHint ? `<div class="collision-hint">💡 密碼提示：${escapeHtml(safeHint)}</div>` : "";
           return `<div class="collision-item">${renderIdentityStripHtml({
             name: p.name,
             publicTag: p.publicTag,
@@ -570,11 +634,7 @@ export async function submitAuthGate() {
     }
   } catch (err) {
     console.error("報到失敗：", err);
-    if (err && err.code === "auth/operation-not-allowed") {
-      showAuthError("Firebase 尚未啟用「匿名登入（Anonymous）」，請先到 Firebase Console → Authentication 開啟。");
-    } else {
-      showAuthError("安全連線失敗，請確認網路狀態，並確認已啟用 Firebase 匿名登入與新版 Firestore 規則。");
-    }
+    showAuthError(formatAuthConnectionError(err));
   } finally {
     btn.disabled = false;
     btn.textContent = "✅ 報到並進入運動平台";
@@ -624,7 +684,8 @@ export async function claimExistingProfile() {
       }
     }
   } catch (err) {
-    showAuthError("驗證過程發生連線錯誤，請稍後再試。");
+    console.error("驗證找回失敗：", err);
+    showAuthError(formatAuthConnectionError(err));
   } finally {
     btn.disabled = false;
     btn.textContent = "🔑 驗證找回";
@@ -661,7 +722,8 @@ export async function createDistinctProfile() {
     await finishNewRegistration(pendingName, pendingNickname, pendingVaultKey, nextTag, user.uid, pendingPinHint, false);
     alert(`歡迎加入！系統已配發公開區分編號「#${nextTag}」供鄰居辨識同名，您的私密 4 碼通關密碼已安全加密。`);
   } catch (err) {
-    showAuthError("建立新資料失敗，請檢查網路連線後再試。");
+    console.error("建立同名新資料失敗：", err);
+    showAuthError(formatAuthConnectionError(err));
   } finally {
     btn.disabled = false;
     btn.textContent = "✨ 選項 B：我是另一位同名鄰居（使用剛輸入的密碼建立全新資料）";
@@ -699,7 +761,7 @@ function enterAppWithProfile(profile) {
     name: profile.name,
     publicTag: String(profile.publicTag || "01"),
     nickname: profile.nickname || "",
-    pinHint: profile.pinHint || "",
+    pinHint: normalizeSafePinHint(profile.pinHint),
     equippedBadgeId: profile.equippedBadgeId || getHighestAutoBadgeId(profile),
     metaSeq: Number(profile.metaSeq) || 1,
     streakDays: Number(profile.streakDays) || 0,
@@ -782,8 +844,8 @@ export function openProfileModal() {
   if (!currentProfile) return;
   modalSelectedBadgeId = getEquippedBadge(currentProfile).id;
   document.getElementById("editNicknameInput").value = currentProfile.nickname || "";
-  const hintInput = document.getElementById("editPinHintInput");
-  if (hintInput) hintInput.value = currentProfile.pinHint || "";
+  selectedEditPinHint = normalizeSafePinHint(currentProfile.pinHint);
+  syncHintChipGroup("editPinHintPresetRow", selectedEditPinHint);
   const newPinInput = document.getElementById("editNewPinInput");
   if (newPinInput) newPinInput.value = "";
   resetInputPinMask("editNewPinInput", "btnToggleNewPinVis");
@@ -809,15 +871,11 @@ function showPinResetMsg(msg, isError = false) {
 export async function updatePinAndHint() {
   vibrateTap(25);
   if (!currentProfile) return;
-  const hint = (document.getElementById("editPinHintInput")?.value || "").trim().slice(0, 16);
+  const hint = normalizeSafePinHint(selectedEditPinHint);
   const rawNewPin = normalizePinInput(document.getElementById("editNewPinInput")?.value || "");
 
-  if (/\d{4}/.test(normalizePinInput(hint))) {
-    showPinResetMsg("為了保護安全，提示語請勿直接填寫 4 位數字喔！", true);
-    return;
-  }
   if (rawNewPin.length > 0 && !/^\d{4}$/.test(rawNewPin)) {
-    showPinResetMsg("新密碼必須是剛好 4 個數字（若只想改提示語請留空）。", true);
+    showPinResetMsg("新密碼必須是剛好 4 個數字（若只想改提示類別請留空）。", true);
     return;
   }
   if (rawNewPin.length === 4 && !navigator.onLine) {
@@ -936,7 +994,7 @@ document.getElementById("editNicknameInput").addEventListener("input", renderPro
   }
 });
 
-["authNameInput", "authPinInput", "authPinHintInput"].forEach((id) => {
+["authNameInput", "authPinInput"].forEach((id) => {
   const el = document.getElementById(id);
   if (el) {
     el.addEventListener("keydown", (e) => {
@@ -984,6 +1042,8 @@ export function logoutToAuthGate() {
   pendingName = "";
   pendingNickname = "";
   pendingPinHint = "";
+  selectedAuthPinHint = "";
+  selectedEditPinHint = "";
   pendingVaultKey = "";
   pendingRosterMatches = [];
   document.getElementById("appShell").classList.add("hidden");
@@ -992,8 +1052,7 @@ export function logoutToAuthGate() {
   document.getElementById("authNicknameInput").value = "";
   document.getElementById("authPinInput").value = "";
   document.getElementById("collisionPinInput").value = "";
-  const hintInput = document.getElementById("authPinHintInput");
-  if (hintInput) hintInput.value = "";
+  syncHintChipGroup("authPinHintPresetRow", "");
   resetInputPinMask("authPinInput", "btnTogglePinVis");
   resetInputPinMask("collisionPinInput", "btnToggleCollisionPinVis");
   syncAuthChipHighlight();

@@ -8,6 +8,7 @@ import {
   toggleNewPinVisibility,
   pickAuthNickname,
   pickAuthPinHint,
+  pickEditPinHint,
   syncAuthChipHighlight,
   submitAuthGate,
   claimExistingProfile,
@@ -19,7 +20,7 @@ import {
   closeProfileModal,
   logoutToAuthGate,
   bootAuth
-} from "./auth.js?v=20261210";
+} from "./auth.js?v=20261212";
 
 import {
   updateAudioControlsUI,
@@ -29,9 +30,9 @@ import {
   onVoiceSliderInput,
   stepVoiceVolume,
   scheduleVoicePreview
-} from "./audio.js?v=20261210";
+} from "./audio.js?v=20261212";
 
-import { drawAchievementBadge, getLatestBadgeMeta, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261210";
+import { drawAchievementBadge, getLatestBadgeMeta, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261212";
 
 import {
   registerWorkoutCallbacks,
@@ -47,7 +48,7 @@ import {
   confirmStopWorkout,
   resetToHome,
   renderExercisePreviews
-} from "./workout.js?v=20261210";
+} from "./workout.js?v=20261212";
 
 import {
   registerSocialCallbacks,
@@ -62,7 +63,7 @@ import {
   toggleReaction,
   flushOfflinePostQueue,
   resetSocialPublishFlag
-} from "./social.js?v=20261210";
+} from "./social.js?v=20261212";
 
 /* =========================================
    字體大小無障礙切換與離線／PWA 狀態
@@ -158,6 +159,7 @@ Object.assign(window, {
   toggleNewPinVisibility,
   pickAuthNickname,
   pickAuthPinHint,
+  pickEditPinHint,
   syncAuthChipHighlight,
   submitAuthGate,
   claimExistingProfile,

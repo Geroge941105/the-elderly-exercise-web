@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#134E4A" />
   <meta name="description" content="數位社會處方｜專為高齡者設計的無障礙極簡運動引導與零打字親友社群平台" />
-  <link rel="stylesheet" href="./css/style.css?v=20261210" />
+  <link rel="stylesheet" href="./css/style.css?v=20261212" />
   <title>健康動一動｜長青友善極簡運動平台</title>
 </head>
 <body>
@@ -49,13 +49,16 @@
       </div>
 
       <div class="form-group">
-        <label for="authPinHintInput">4. 忘記密碼小提示（選填，怕忘記時給自己看）</label>
-        <div class="preset-name-row">
-          <button type="button" class="preset-chip" onclick="pickAuthPinHint('我的生日月日')">🎂 生日月日</button>
-          <button type="button" class="preset-chip" onclick="pickAuthPinHint('手機後四碼')">📱 手機後四碼</button>
-          <button type="button" class="preset-chip" onclick="pickAuthPinHint('家裡門牌號碼')">🏠 家裡門牌</button>
+        <label>4. 忘記密碼小提示（選填，僅點選安全類別，絕不紀錄數字）</label>
+        <div class="preset-name-row" id="authPinHintPresetRow">
+          <button type="button" class="preset-chip selected" data-hint="" aria-pressed="true" onclick="pickAuthPinHint('')">🚫 不設定提示</button>
+          <button type="button" class="preset-chip" data-hint="我的生日月日" aria-pressed="false" onclick="pickAuthPinHint('我的生日月日')">🎂 我的生日月日</button>
+          <button type="button" class="preset-chip" data-hint="手機後四碼" aria-pressed="false" onclick="pickAuthPinHint('手機後四碼')">📱 手機後四碼</button>
+          <button type="button" class="preset-chip" data-hint="家裡門牌號碼" aria-pressed="false" onclick="pickAuthPinHint('家裡門牌號碼')">🏠 家裡門牌號碼</button>
+          <button type="button" class="preset-chip" data-hint="重要紀念日" aria-pressed="false" onclick="pickAuthPinHint('重要紀念日')">💍 重要紀念日</button>
+          <button type="button" class="preset-chip" data-hint="家人或孫輩生日" aria-pressed="false" onclick="pickAuthPinHint('家人或孫輩生日')">👶 家人或孫輩生日</button>
         </div>
-        <input type="text" id="authPinHintInput" maxlength="16" placeholder="只寫提示（勿填密碼數字喔！）" autocomplete="off" />
+        <div class="form-hint">🛡️ 為徹底防止密碼外洩，提示僅支援安全類別點選，無法輸入數字或自訂文字。</div>
       </div>
 
       <button class="btn-large btn-success" id="btnAuthSubmit" style="width: 100%;" onclick="submitAuthGate()">
@@ -410,8 +413,15 @@
           在此裝置已登入的狀態下，您可以直接重設新的 4 碼通關密碼或修改提示語，原本的運動紀錄都會完整保留。
         </p>
         <div class="form-group" style="margin-bottom: 10px;">
-          <label for="editPinHintInput" style="font-size: 0.94rem;">忘記密碼小提示（選填，16 字內，勿填密碼數字）：</label>
-          <input type="text" id="editPinHintInput" maxlength="16" placeholder="例如：我的生日月日、家裡門牌" autocomplete="off" />
+          <label style="font-size: 0.94rem;">忘記密碼小提示（僅點選安全類別）：</label>
+          <div class="preset-name-row" id="editPinHintPresetRow" style="margin-bottom: 4px;">
+            <button type="button" class="preset-chip selected" data-hint="" aria-pressed="true" onclick="pickEditPinHint('')">🚫 不設定提示</button>
+            <button type="button" class="preset-chip" data-hint="我的生日月日" aria-pressed="false" onclick="pickEditPinHint('我的生日月日')">🎂 我的生日月日</button>
+            <button type="button" class="preset-chip" data-hint="手機後四碼" aria-pressed="false" onclick="pickEditPinHint('手機後四碼')">📱 手機後四碼</button>
+            <button type="button" class="preset-chip" data-hint="家裡門牌號碼" aria-pressed="false" onclick="pickEditPinHint('家裡門牌號碼')">🏠 家裡門牌號碼</button>
+            <button type="button" class="preset-chip" data-hint="重要紀念日" aria-pressed="false" onclick="pickEditPinHint('重要紀念日')">💍 重要紀念日</button>
+            <button type="button" class="preset-chip" data-hint="家人或孫輩生日" aria-pressed="false" onclick="pickEditPinHint('家人或孫輩生日')">👶 家人或孫輩生日</button>
+          </div>
         </div>
         <div class="form-group" style="margin-bottom: 10px;">
           <label for="editNewPinInput" style="font-size: 0.94rem;">設定新的 4 碼通關密碼（若只改提示語可留空）：</label>
@@ -447,6 +457,6 @@
       }).catch(() => {});
     }
   </script>
-  <script type="module" src="./js/main.js?v=20261210"></script>
+  <script type="module" src="./js/main.js?v=20261212"></script>
 </body>
 </html>
