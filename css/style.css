@@ -588,8 +588,6 @@ h2 { font-size: 1.45rem; margin-bottom: 10px; }
 .mode-btn.mode-medium:hover { background-color: #EFF6FF; border-color: #1D4ED8; }
 .mode-btn.mode-band { border-left-color: #BE185D; }
 .mode-btn.mode-band:hover { background-color: #FDF2F8; border-color: #BE185D; }
-.mode-btn.mode-demo { border-left-color: #B45309; }
-.mode-btn.mode-demo:hover { background-color: #FFFBEB; border-color: #B45309; }
 
 .mode-title { font-size: 1.28rem; font-weight: 800; display: block; margin-bottom: 2px; }
 .mode-desc { font-size: 0.95rem; color: var(--text-sub); }
@@ -605,7 +603,6 @@ h2 { font-size: 1.45rem; margin-bottom: 10px; }
 }
 .mode-badge.medium { background-color: #1D4ED8; }
 .mode-badge.band { background-color: #BE185D; }
-.mode-badge.demo { background-color: var(--accent); }
 
 /* 開始前動作預覽清單（折疊式，不干擾主視覺） */
 .preview-details {
@@ -1123,17 +1120,6 @@ details.workout-audio-details summary::-webkit-details-marker { display: none; }
   inset: 0;
   pointer-events: none;
   z-index: 1200;
-}
-
-.demo-tag {
-  display: inline-block;
-  background-color: #FEF3C7;
-  color: #92400E;
-  border: 1px solid #F59E0B;
-  font-size: 0.8rem;
-  font-weight: 800;
-  padding: 1px 8px;
-  border-radius: 999px;
 }
 
 .reaction-bar { display: flex; gap: 8px; margin-top: 12px; }

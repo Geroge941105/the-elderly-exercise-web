@@ -77,13 +77,12 @@ export function getActiveStreakDays(profile) {
   return Math.max(0, Number(profile.streakDays) || 0);
 }
 
-export function renderIdentityStripHtml({ name, publicTag, nickname, badgeLabel, badgeCssClass, isDemo = false }) {
+export function renderIdentityStripHtml({ name, publicTag, nickname, badgeLabel, badgeCssClass }) {
   const safeName = escapeHtml(name || "長青運動員");
   const tagHtml = publicTag ? `<span class="id-pin">#${escapeHtml(publicTag)}</span>` : "";
   const nickHtml = nickname ? `<span class="nick-pill">${escapeHtml(nickname)}</span>` : "";
   const badgeHtml = badgeLabel ? `<span class="title-badge-pill ${escapeHtml(badgeCssClass || "badge-starter")}">${escapeHtml(badgeLabel)}</span>` : "";
-  const demoHtml = isDemo ? `<span class="demo-tag">展示體驗</span>` : "";
-  return `<span class="id-strip"><span class="id-name">${safeName}</span>${tagHtml}${nickHtml}${badgeHtml}${demoHtml}</span>`;
+  return `<span class="id-strip"><span class="id-name">${safeName}</span>${tagHtml}${nickHtml}${badgeHtml}</span>`;
 }
 
 /* =========================================
@@ -192,8 +191,7 @@ let modalSelectedBadgeId = "newbie";
 const callbacks = {
   onEnterApp: () => {},
   onProfileEdited: () => {},
-  onBeforeLogout: () => {},
-  onLocalReset: () => {}
+  onBeforeLogout: () => {}
 };
 
 export function registerAuthCallbacks(cbs) {
@@ -675,16 +673,6 @@ export function logoutToAuthGate() {
   syncAuthChipHighlight();
   showAuthError("");
   document.getElementById("authGate").classList.remove("hidden");
-}
-
-export function resetLocalDemoData() {
-  const ok = window.confirm("確定要清除這台裝置上的登入快取、按讚紀錄與暫存佇列，並回到報到登入頁嗎？");
-  if (!ok) return;
-  [PROFILE_STORAGE_KEY, LOCK_KEY, "usr_reacted_map", "usr_offline_post_queue", "usr_current_profile"].forEach((k) =>
-    localStorage.removeItem(k)
-  );
-  callbacks.onLocalReset();
-  logoutToAuthGate();
 }
 
 export async function bootAuth() {

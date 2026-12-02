@@ -183,14 +183,6 @@
                 </div>
                 <span class="mode-badge band">10 分鐘</span>
               </button>
-
-              <button class="mode-btn mode-demo" onclick="startWorkout('demo')">
-                <div>
-                  <span class="mode-title">⚡ 展示體驗模式（快速測試）</span>
-                  <span class="mode-desc">現場展示專用，約 20 秒體驗坐姿彎腰、扶椅踮腳尖與彈力帶新動圖</span>
-                </div>
-                <span class="mode-badge demo">體驗版</span>
-              </button>
             </div>
 
             <!-- 開始前動作預覽清單（折疊式，不干擾主畫面） -->
@@ -374,7 +366,6 @@
 
         <div class="wall-filter-bar">
           <button class="filter-btn active" id="filterAll" onclick="setWallFilter('all')">全部動態</button>
-          <button class="filter-btn" id="filterOfficial" onclick="setWallFilter('official')">僅正式簽到</button>
           <button class="filter-btn" id="filterMine" onclick="setWallFilter('mine')">我的紀錄</button>
         </div>
 
@@ -437,21 +428,9 @@
         <button class="btn-large btn-outline" onclick="closeProfileModal()">關閉</button>
       </div>
 
-      <button class="btn-large btn-warning" style="width: 100%; margin-bottom: 12px;" onclick="logoutToAuthGate()">
+      <button class="btn-large btn-warning" style="width: 100%;" onclick="logoutToAuthGate()">
         🔄 切換其他使用者／登出
       </button>
-
-      <details style="background-color: #F8FAFC; border: 2px solid var(--border); border-radius: 10px; padding: 10px;">
-        <summary style="font-size: 0.92rem; font-weight: 800; color: var(--text-sub); cursor: pointer;">
-          🛠️ 現場展示人員專用（重置本機快取）
-        </summary>
-        <p style="font-size: 0.86rem; color: var(--text-sub); margin: 8px 0;">
-          僅清除本機瀏覽器登入狀態與按讚紀錄（不會刪除雲端已發布的貼文），方便決賽現場換下一位評審測試。
-        </p>
-        <button class="btn-large btn-danger" style="width: 100%; padding: 10px; font-size: 0.98rem;" onclick="resetLocalDemoData()">
-          🗑️ 清除本機測試資料並回到報到頁
-        </button>
-      </details>
     </div>
   </div>
 

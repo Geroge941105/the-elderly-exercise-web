@@ -264,14 +264,6 @@ const DEFAULT_ROUTINES = {
       { title: "第五組：小腿後肌群（腳踩煞車）", duration: 90, audioKey: "band_5", instruction: "坐椅子一半、彈力帶平整包覆前腳掌，吐氣時將前腳掌往地板方向壓下，像踩煞車。", frames: [{ label: "預備：彈力帶包覆前腳掌", breath: "吸氣預備", svgKey: "bandCalfReady" }, { label: "下壓：前腳掌像踩煞車", breath: "吐氣用力", svgKey: "bandCalfPress" }] },
       { title: "第六組：臀肌（大腿外展）", duration: 90, audioKey: "band_6", instruction: "彈力帶繞過大腿並交叉固定，保持身體挺直，吐氣時用臀部發力將大腿往外張開。", frames: [{ label: "預備：彈力帶繞大腿交叉", breath: "吸氣預備", svgKey: "bandGluteReady" }, { label: "張開：大腿往外推開", breath: "吐氣用力", svgKey: "bandGluteOpen" }] }
     ]
-  },
-  demo: {
-    name: "展示體驗模式（三大類新動圖示範）", minutes: 0, prepSec: 3, restSec: 2,
-    steps: [
-      { title: "坐姿伸展：左右彎個腰", duration: 6, audioKey: "demo_1", instruction: "坐在椅子上，一手插腰、另一手高舉過頭左右彎腰伸展。", frames: [{ label: "動作一：向左彎腰", breath: "吸氣預備", svgKey: "seatedSideBendLeft" }, { label: "動作二：向右彎腰", breath: "慢慢吐氣", svgKey: "seatedSideBendRight" }] },
-      { title: "站立防跌：扶椅背踮腳尖", duration: 4, audioKey: "demo_2", instruction: "雙手扶穩椅背，雙腳腳尖慢慢踮高再放下，強化小腿防跌。", frames: [{ label: "動作一：扶椅站穩", breath: "吸氣預備", svgKey: "standChairReady" }, { label: "動作二：踮高腳尖", breath: "慢慢吐氣", svgKey: "standHeelRaise" }] },
-      { title: "彈力帶訓練：三角肌水平拉開", duration: 4, audioKey: "demo_3", instruction: "阿公阿嬤很棒喔，最後四秒鐘，雙手握彈力帶水平向兩邊拉開！", frames: [{ label: "動作一：雙手前握彈力帶", breath: "吸氣預備", svgKey: "bandDeltoidReady" }, { label: "動作二：水平向兩邊拉開", breath: "吐氣用力", svgKey: "bandDeltoidPull" }] }
-    ]
   }
 };
 
@@ -659,34 +651,30 @@ function finishWorkout() {
   const earnedMinutes = currentRoutine.minutes || 0;
   const prevAutoId = getHighestAutoBadgeId(profile);
 
-  if (currentModeKey === "demo") {
-    statusEl.textContent = "展示體驗模式完成！此模式不會更動您的真實每日簽到天數與累計分鐘數。";
+  profile.totalMinutes = (profile.totalMinutes || 0) + earnedMinutes;
+  profile.checkinDates = Array.from(new Set([...(profile.checkinDates || []), todayStr])).sort().slice(-60);
+
+  if (profile.lastCheckinDate === todayStr) {
+    badgeStreakDays = Math.max(profile.streakDays || 1, 1);
+    statusEl.textContent = `今日已完成簽到！維持連續 ${badgeStreakDays} 天，累計運動增至 ${profile.totalMinutes} 分鐘！`;
+  } else if (profile.lastCheckinDate === yesterdayStr) {
+    badgeStreakDays = (profile.streakDays || 0) + 1;
+    profile.streakDays = badgeStreakDays;
+    profile.lastCheckinDate = todayStr;
+    statusEl.textContent = `太棒了！連續運動已達 ${badgeStreakDays} 天，累計運動 ${profile.totalMinutes} 分鐘！`;
   } else {
-    profile.totalMinutes = (profile.totalMinutes || 0) + earnedMinutes;
-    profile.checkinDates = Array.from(new Set([...(profile.checkinDates || []), todayStr])).sort().slice(-60);
-
-    if (profile.lastCheckinDate === todayStr) {
-      badgeStreakDays = Math.max(profile.streakDays || 1, 1);
-      statusEl.textContent = `今日已完成簽到！維持連續 ${badgeStreakDays} 天，累計運動增至 ${profile.totalMinutes} 分鐘！`;
-    } else if (profile.lastCheckinDate === yesterdayStr) {
-      badgeStreakDays = (profile.streakDays || 0) + 1;
-      profile.streakDays = badgeStreakDays;
-      profile.lastCheckinDate = todayStr;
-      statusEl.textContent = `太棒了！連續運動已達 ${badgeStreakDays} 天，累計運動 ${profile.totalMinutes} 分鐘！`;
-    } else {
-      badgeStreakDays = 1;
-      profile.streakDays = 1;
-      profile.lastCheckinDate = todayStr;
-      statusEl.textContent = `已記錄今日簽到並累計 ${profile.totalMinutes} 分鐘，開啟新的連續運動紀錄！`;
-    }
-
-    profile.maxStreakDays = Math.max(profile.maxStreakDays || 0, profile.streakDays || 0);
-    const newAutoId = getHighestAutoBadgeId(profile);
-    if (newAutoId !== prevAutoId) profile.equippedBadgeId = newAutoId;
-
-    saveProfileLocal();
-    syncProfileToCloud();
+    badgeStreakDays = 1;
+    profile.streakDays = 1;
+    profile.lastCheckinDate = todayStr;
+    statusEl.textContent = `已記錄今日簽到並累計 ${profile.totalMinutes} 分鐘，開啟新的連續運動紀錄！`;
   }
+
+  profile.maxStreakDays = Math.max(profile.maxStreakDays || 0, profile.streakDays || 0);
+  const newAutoId = getHighestAutoBadgeId(profile);
+  if (newAutoId !== prevAutoId) profile.equippedBadgeId = newAutoId;
+
+  saveProfileLocal();
+  syncProfileToCloud();
 
   updateAllProfileUI();
 
@@ -694,7 +682,6 @@ function finishWorkout() {
     streakDays: badgeStreakDays,
     routineName: currentRoutine.name,
     dateStr: todayDisplayStr,
-    isDemo: currentModeKey === "demo",
     minutes: earnedMinutes
   };
   setLatestBadgeMeta(meta);

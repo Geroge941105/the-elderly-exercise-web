@@ -13,7 +13,6 @@ import {
   saveProfileEdits,
   closeProfileModal,
   logoutToAuthGate,
-  resetLocalDemoData,
   bootAuth
 } from "./auth.js?v=20261202";
 
@@ -61,8 +60,7 @@ import {
   loadMorePosts,
   toggleReaction,
   flushOfflinePostQueue,
-  resetSocialPublishFlag,
-  clearLocalReactions
+  resetSocialPublishFlag
 } from "./social.js?v=20261202";
 
 /* =========================================
@@ -121,10 +119,6 @@ registerAuthCallbacks({
   },
   onBeforeLogout: () => {
     if (isWorkoutInProgress()) confirmStopWorkout();
-  },
-  onLocalReset: () => {
-    clearLocalReactions();
-    renderSocialWall();
   }
 });
 
@@ -151,7 +145,6 @@ Object.assign(window, {
   saveProfileEdits,
   closeProfileModal,
   logoutToAuthGate,
-  resetLocalDemoData,
   switchTab,
   toggleFontSize,
   toggleSpeechRate,

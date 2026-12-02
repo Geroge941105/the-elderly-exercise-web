@@ -124,7 +124,6 @@ export async function publishToWall() {
     routineName: meta.routineName,
     streakDays: meta.streakDays,
     dateStr: meta.dateStr,
-    isDemo: meta.isDemo,
     summary: `完成「${meta.routineName}」，達成連續運動 ${meta.streakDays} 天！`,
     reactions: { like: 0, clap: 0, heart: 0 }
   };
@@ -148,7 +147,6 @@ export async function publishToWall() {
     await addDoc(postsCollection, { ...payload, authorUid: user.uid, createdAt: serverTimestamp() });
     badgePublished = true;
     btn.textContent = "✅ 已發布至雲端動態牆";
-    if (meta.isDemo && wallFilter === "official") setWallFilter("all");
     callbacks.onSwitchTab("social");
   } catch (err) {
     console.error("發布失敗：", err);
@@ -206,7 +204,6 @@ export function setWallFilter(filterKey) {
   vibrateTap();
   wallFilter = filterKey;
   document.getElementById("filterAll").classList.toggle("active", filterKey === "all");
-  document.getElementById("filterOfficial").classList.toggle("active", filterKey === "official");
   document.getElementById("filterMine").classList.toggle("active", filterKey === "mine");
   renderSocialWall();
 }
@@ -228,7 +225,7 @@ export function renderSocialWall() {
 
   const profile = getProfile();
   const filtered = combined.filter(({ data }) => {
-    if (wallFilter === "official") return !data.isDemo;
+    if (data.isDemo) return false;
     if (wallFilter === "mine" && profile) {
       return data.accountId === profile.accountId || data.authorUid === profile.uid;
     }
@@ -256,8 +253,7 @@ export function renderSocialWall() {
       publicTag: post.publicTag || post.pin4 || "",
       nickname: post.nickname || "",
       badgeLabel: post.badgeLabel || fallbackTier.label,
-      badgeCssClass: post.badgeCssClass || (post.streakDays >= 7 ? "badge-master" : post.streakDays >= 3 ? "badge-steady" : "badge-starter"),
-      isDemo: !!post.isDemo
+      badgeCssClass: post.badgeCssClass || (post.streakDays >= 7 ? "badge-master" : post.streakDays >= 3 ? "badge-steady" : "badge-starter")
     });
 
     const card = document.createElement("div");

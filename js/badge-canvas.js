@@ -1,7 +1,7 @@
 import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261202";
 
 let latestBadgeDataUrl = "";
-let latestBadgeMeta = { streakDays: 1, routineName: "", dateStr: "", isDemo: false, minutes: 0 };
+let latestBadgeMeta = { streakDays: 1, routineName: "", dateStr: "", minutes: 0 };
 
 const DAILY_QUOTES = [
   "今日筋骨活絡，元氣滿分！",
@@ -23,7 +23,6 @@ export function setLatestBadgeMeta(meta) {
 function getRoutineIcon(routineName = "") {
   if (routineName.includes("彈力帶")) return "🎗️";
   if (routineName.includes("站立") || routineName.includes("防跌") || routineName.includes("中等")) return "🧍";
-  if (routineName.includes("體驗") || routineName.includes("展示")) return "⚡";
   return "🪑";
 }
 
