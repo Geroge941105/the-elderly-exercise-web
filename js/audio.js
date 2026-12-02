@@ -1,4 +1,4 @@
-import { vibrateTap } from "./auth.js?v=20261212";
+import { vibrateTap } from "./auth.js?v=20261214";
 
 function clamp01(num) {
   return Number.isFinite(num) ? Math.min(1, Math.max(0, num)) : 0.5;
@@ -14,8 +14,13 @@ let sharedAudioCtx = null;
 let audioUnlocked = false;
 let voicePreviewTimer = null;
 
-// 防止長時運動後半段語音被垃圾回收或吞音
+// 防止長時運動後半段語音被垃圾回收或吞音，並支援播放中即時同步新音量
 let activeUtterances = [];
+let activeUtterance = null;
+let activeSpeechText = "";
+let activeSpeechCharIndex = 0;
+let activeSpeechForceVol = null;
+let lastSpokenVol = null;
 let speakDelayTimer = null;
 let speechKeepAliveTimer = null;
 let zhTwVoice = null;
@@ -77,11 +82,12 @@ export function updateAudioControlsUI() {
   document.querySelectorAll("[data-voice-label]").forEach((el) => (el.textContent = getVolLevelText(vPct)));
 }
 
-export function onVoiceSliderInput(val) {
-  const pct = parseInt(val, 10);
+function applyVoiceVolumePct(val, withDebouncePreview = false) {
+  const pct = Number.isFinite(parseInt(val, 10)) ? Math.min(100, Math.max(0, parseInt(val, 10))) : 90;
   if (pct <= 0) {
     voiceEnabled = false;
     userVoiceVol = 0;
+    if (voicePreviewTimer) { clearTimeout(voicePreviewTimer); voicePreviewTimer = null; }
     stopAllVoicePlayback();
   } else {
     voiceEnabled = true;
@@ -90,23 +96,57 @@ export function onVoiceSliderInput(val) {
   localStorage.setItem("usr_voice_enabled", String(voiceEnabled));
   localStorage.setItem("usr_voice_vol", String(userVoiceVol));
   updateAudioControlsUI();
+
+  if (withDebouncePreview && voiceEnabled && userVoiceVol > 0) {
+    if (voicePreviewTimer) clearTimeout(voicePreviewTimer);
+    voicePreviewTimer = setTimeout(() => {
+      voicePreviewTimer = null;
+      syncActiveSpeechVolume();
+    }, 110);
+  }
+}
+
+export function syncActiveSpeechVolume() {
+  if (voicePreviewTimer) {
+    clearTimeout(voicePreviewTimer);
+    voicePreviewTimer = null;
+  }
+  if (!voiceEnabled || userVoiceVol <= 0) return;
+  initAudioContext();
+
+  // 若目前正有語音在唸且音量有變化，立即打斷並從當前字元位置無縫改用新音量接續（不額外插播「音量 XX%」）
+  if (isVoiceCurrentlySpeaking() && activeSpeechText && activeSpeechForceVol === null) {
+    if (lastSpokenVol !== null && Math.abs(lastSpokenVol - userVoiceVol) < 0.005) return;
+    const fullText = activeSpeechText;
+    const offset = activeSpeechCharIndex;
+    const rawRem =
+      offset > 0 && offset < fullText.length - 1
+        ? fullText.slice(offset).replace(/^[，。、；：\s]+/, "")
+        : fullText;
+    const resumeText = rawRem.length >= 2 ? rawRem : fullText;
+    speakWithTTS(resumeText, null, { interrupt: true });
+    return;
+  }
+
+  // 若當下沒有語音正在唸，直接播放依新音量調整的提示音回饋
+  playRhythmTone(true);
+}
+
+export function onVoiceSliderInput(val) {
+  applyVoiceVolumePct(val, true);
 }
 
 export function scheduleVoicePreview() {
-  if (voicePreviewTimer) clearTimeout(voicePreviewTimer);
-  voicePreviewTimer = setTimeout(() => {
-    if (!voiceEnabled || userVoiceVol <= 0) return;
-    initAudioContext();
-    if (workoutState.active) playRhythmTone(true);
-    else speakText(`目前的語音音量為${getVolLevelText(Math.round(userVoiceVol * 100))}`);
-  }, 350);
+  syncActiveSpeechVolume();
 }
 
 export function stepVoiceVolume(deltaPct) {
   vibrateTap();
   const base = voiceEnabled ? Math.round(userVoiceVol * 100) : 0;
-  onVoiceSliderInput(Math.min(100, Math.max(0, base + deltaPct)));
-  scheduleVoicePreview();
+  applyVoiceVolumePct(base + deltaPct, false);
+  if (voiceEnabled && userVoiceVol > 0) {
+    syncActiveSpeechVolume();
+  }
 }
 
 export function toggleVoice() {
@@ -117,9 +157,14 @@ export function toggleVoice() {
     localStorage.setItem("usr_voice_vol", "0.8");
   }
   localStorage.setItem("usr_voice_enabled", String(voiceEnabled));
-  if (voiceEnabled) initAudioContext();
-  else stopAllVoicePlayback();
+  if (voicePreviewTimer) { clearTimeout(voicePreviewTimer); voicePreviewTimer = null; }
   updateAudioControlsUI();
+  if (voiceEnabled) {
+    initAudioContext();
+    playRhythmTone(true);
+  } else {
+    stopAllVoicePlayback();
+  }
 }
 
 export function applySpeechRateUI() {
@@ -174,6 +219,12 @@ export function stopSpeechKeepAlive() {
 
 export function stopAllVoicePlayback() {
   if (speakDelayTimer) { clearTimeout(speakDelayTimer); speakDelayTimer = null; }
+  if (voicePreviewTimer) { clearTimeout(voicePreviewTimer); voicePreviewTimer = null; }
+  activeUtterance = null;
+  activeSpeechText = "";
+  activeSpeechCharIndex = 0;
+  activeSpeechForceVol = null;
+  lastSpokenVol = null;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   activeUtterances = [];
 }
@@ -202,8 +253,26 @@ function speakUtteranceNow(text, vol) {
     u.pitch = 1.05;
     u.volume = clamp01(vol);
 
+    activeUtterance = u;
+    activeSpeechText = String(text || "");
+    activeSpeechCharIndex = 0;
+    lastSpokenVol = clamp01(vol);
+
+    u.onboundary = (e) => {
+      if (activeUtterance === u && typeof e.charIndex === "number" && e.charIndex > activeSpeechCharIndex) {
+        activeSpeechCharIndex = e.charIndex;
+      }
+    };
+
     const cleanup = () => {
       activeUtterances = activeUtterances.filter((x) => x !== u);
+      if (activeUtterance === u) {
+        activeUtterance = null;
+        activeSpeechText = "";
+        activeSpeechCharIndex = 0;
+        activeSpeechForceVol = null;
+        lastSpokenVol = null;
+      }
     };
     u.onend = cleanup;
     u.onerror = cleanup;
@@ -223,18 +292,24 @@ export function speakWithTTS(text, forceVol = null, options = {}) {
   try {
     if (speakDelayTimer) { clearTimeout(speakDelayTimer); speakDelayTimer = null; }
     if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+    const nextText = String(text || "");
     const wasBusy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
     if (interrupt && wasBusy) {
+      activeUtterance = null;
+      activeSpeechText = nextText;
+      activeSpeechCharIndex = 0;
+      activeSpeechForceVol = forceVol;
       window.speechSynthesis.cancel();
       speakDelayTimer = setTimeout(() => {
         speakDelayTimer = null;
-        speakUtteranceNow(text, vol);
-      }, 85);
+        speakUtteranceNow(nextText, vol);
+      }, 55);
       return;
     }
 
+    activeSpeechForceVol = forceVol;
     // 未被打斷時於點擊同一事件迴圈內同步呼叫 speak()，保留 iOS Safari／LINE 內建瀏覽器手勢解鎖
-    speakUtteranceNow(text, vol);
+    speakUtteranceNow(nextText, vol);
   } catch (e) {}
 }
 
@@ -247,7 +322,8 @@ export function playRhythmTone(isAccent = true) {
     const gain = ctx.createGain();
     osc.type = "sine";
     osc.frequency.setValueAtTime(isAccent ? 560 : 420, ctx.currentTime);
-    const peak = (isAccent ? 0.055 : 0.032) * userVoiceVol;
+    const scaled = Math.pow(clamp01(userVoiceVol), 1.35);
+    const peak = (isAccent ? 0.13 : 0.065) * scaled;
     gain.gain.setValueAtTime(Math.max(0.001, peak), ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.14);
     osc.connect(gain);

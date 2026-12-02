@@ -8,7 +8,7 @@ import {
   escapeHtml,
   vibrateTap,
   getLocalDateStr
-} from "./auth.js?v=20261212";
+} from "./auth.js?v=20261214";
 import {
   initAudioContext,
   prewarmSpeech,
@@ -20,8 +20,8 @@ import {
   setWorkoutAudioState,
   startSpeechKeepAlive,
   stopSpeechKeepAlive
-} from "./audio.js?v=20261212";
-import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261212";
+} from "./audio.js?v=20261214";
+import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261214";
 
 const CHAIR_SEAT_SVG = `
   <rect x="46" y="132" width="108" height="14" rx="5" fill="#64748B"/>
