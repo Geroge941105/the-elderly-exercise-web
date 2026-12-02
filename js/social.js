@@ -21,9 +21,9 @@ import {
   vibrateTap,
   saveProfileLocal,
   syncProfileToCloud
-} from "./auth.js?v=20261202";
-import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261202";
-import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261202";
+} from "./auth.js?v=20261203";
+import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261203";
+import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261203";
 
 const WALL_PAGE_SIZE = 15;
 let wallFilter = "all";
@@ -166,25 +166,44 @@ function formatTimestamp(ts) {
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+function getWallMedalSpec(post, days) {
+  const badgeId = post.badgeId || "";
+  if (badgeId === "minutes30") {
+    return { cssClass: "tier-minutes", crest: "💎", stars: "✦ ✦ ✦", tierLabel: post.badgeLabel ? `${post.badgeLabel} ｜ 紫晶毅力獎章` : "⏱️ 毅力之星 ｜ 紫晶毅力獎章" };
+  }
+  if (badgeId === "kind5") {
+    return { cssClass: "tier-kind", crest: "💖", stars: "♥ ♥ ♥", tierLabel: post.badgeLabel ? `${post.badgeLabel} ｜ 紅寶愛心獎章` : "❤️ 熱心鄰居 ｜ 紅寶愛心獎章" };
+  }
+  if (badgeId === "newbie" && days < 3) {
+    return { cssClass: "tier-newbie", crest: "🌱", stars: "★", tierLabel: post.badgeLabel ? `${post.badgeLabel} ｜ 翡翠新芽獎章` : "🌱 新手報到 ｜ 翡翠新芽獎章" };
+  }
+  if (days >= 7 || badgeId === "master") {
+    return { cssClass: "tier-master", crest: "👑", stars: "★★★", tierLabel: `${post.badgeLabel || "★★★ 健康達人"} ｜ 榮耀金牌` };
+  }
+  if (days >= 3 || badgeId === "steady") {
+    return { cssClass: "tier-steady", crest: "🥈", stars: "★★", tierLabel: `${post.badgeLabel || "★★ 持之以恆"} ｜ 恆心銀牌` };
+  }
+  return { cssClass: "tier-starter", crest: "🥉", stars: "★", tierLabel: `${post.badgeLabel || "★ 活力起步"} ｜ 活力銅牌` };
+}
+
 function renderBadgeBlock(post) {
   if (typeof post.badgeImg === "string" && post.badgeImg.startsWith("data:image/")) {
     return `<img class="post-badge-img" src="${post.badgeImg}" alt="數位成就徽章" />`;
   }
   const days = Number.isFinite(Number(post.streakDays)) ? Number(post.streakDays) : 1;
-  const tier = getCardTierTheme(days);
+  const spec = getWallMedalSpec(post, days);
   const routine = escapeHtml(post.routineName || "每日健康運動");
   const dateStr = escapeHtml(post.dateStr || formatTimestamp(post.createdAt));
 
-  const stars = days >= 7 ? "★★★" : days >= 3 ? "★★" : "★";
-
   return `
-    <div class="css-badge-card ${tier.cssClass}">
-      <div class="css-badge-top">★ 數位社會處方｜健康運動成就卡 ★</div>
+    <div class="css-badge-card ${spec.cssClass}">
+      <div class="css-badge-top">★ 健康動一動｜榮譽運動獎章 ★</div>
       <div class="css-badge-body">
-        <div class="css-badge-tier">${tier.label}</div>
+        <div class="css-badge-tier">${escapeHtml(spec.tierLabel)}</div>
         <div class="css-medal-wrap">
+          <div class="css-medal-crest" aria-hidden="true">${spec.crest}</div>
           <div class="css-badge-circle">
-            <span class="css-medal-stars">${stars}</span>
+            <span class="css-medal-stars">${spec.stars}</span>
             <span class="css-medal-days">${days} 天</span>
             <span class="css-medal-sub">連續達成</span>
           </div>

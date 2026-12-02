@@ -38,6 +38,7 @@ body {
   line-height: 1.55;
   padding-bottom: 48px;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
 }
 
 button {
@@ -70,11 +71,22 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 /* 報到登入閘門 */
 .auth-gate {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px 14px;
   background: linear-gradient(180deg, var(--header-from) 0%, var(--header-to) 42%, var(--bg-page) 42%, var(--bg-page) 100%);
+}
+@media (max-width: 767px) {
+  .auth-gate {
+    align-items: flex-start;
+    padding-top: 16px;
+    padding-bottom: 180px;
+  }
+  .auth-gate:focus-within {
+    padding-bottom: 44vh;
+  }
 }
 
 .auth-card {
@@ -676,6 +688,8 @@ h2 { font-size: 1.45rem; margin-bottom: 10px; }
   padding: 14px 16px;
   margin-bottom: 12px;
   text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* 運動進行中（修復手機向右偏移＋橫屏雙欄） */
@@ -772,7 +786,29 @@ h2 { font-size: 1.45rem; margin-bottom: 10px; }
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  min-height: 42px;
   margin-bottom: 8px;
+}
+@media (max-width: 767px) {
+  /* 固定直式手機上方標籤區為雙列高度，徹底防止每 2 秒切換長短字數時畫面上下跳動 */
+  .pose-top-row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 78px;
+  }
+  #exerciseTitle {
+    min-height: 2.6em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .instruction-text {
+    min-height: 4.5em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 .pose-label {
   font-size: 1.05rem;
@@ -883,7 +919,7 @@ details.workout-audio-details summary::-webkit-details-marker { display: none; }
 .btn-outline:hover { background-color: #F1F5F9; }
 
 /* 完成畫面與稱號挑選 */
-.canvas-wrapper { text-align: center; margin: 14px 0; }
+.canvas-wrapper { text-align: center; margin: 14px 0; user-select: none; -webkit-user-select: none; }
 .badge-preview-img {
   width: 100%;
   max-width: 600px;
@@ -892,8 +928,11 @@ details.workout-audio-details summary::-webkit-details-marker { display: none; }
   margin: 0 auto;
   border-radius: var(--radius);
   border: 3px solid var(--text-main);
+  -webkit-touch-callout: default;
+  user-select: auto;
+  -webkit-user-select: auto;
 }
-.save-hint { font-size: 0.92rem; color: var(--text-sub); margin-top: 6px; text-align: center; }
+.save-hint { font-size: 0.92rem; color: var(--text-sub); margin-top: 8px; text-align: center; user-select: none; -webkit-user-select: none; pointer-events: none; }
 
 .complete-note {
   background-color: #EFF6FF;
@@ -1064,7 +1103,15 @@ details.workout-audio-details summary::-webkit-details-marker { display: none; }
 .css-medal-wrap {
   position: relative;
   width: 126px;
-  margin: 0 auto 14px;
+  margin: 8px auto 14px;
+}
+.css-medal-crest {
+  position: relative;
+  z-index: 3;
+  font-size: 1.35rem;
+  line-height: 1;
+  margin-bottom: -10px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
 }
 .css-badge-circle {
   position: relative;
@@ -1146,6 +1193,30 @@ details.workout-audio-details summary::-webkit-details-marker { display: none; }
 .tier-master .css-medal-ribbon { background-color: #DC2626; }
 .tier-master .css-badge-plaque { border: 2px solid #F59E0B; }
 
+/* 特殊稱號：翡翠新芽獎章（🌱 新手報到） */
+.tier-newbie { border-color: #10B981; background: radial-gradient(circle at 50% 42%, #115E59 0%, #064E3B 72%); }
+.tier-newbie .css-badge-top { background: rgba(0, 0, 0, 0.25); color: #D1FAE5; }
+.tier-newbie .css-badge-tier { background-color: #ECFDF5; color: #065F46; border: 1.5px solid #10B981; }
+.tier-newbie .css-badge-circle { background: linear-gradient(135deg, #ECFDF5 0%, #A7F3D0 100%); border: 6px solid #10B981; color: #065F46; }
+.tier-newbie .css-medal-ribbon { background-color: #047857; }
+.tier-newbie .css-badge-plaque { border: 2px solid #10B981; }
+
+/* 特殊稱號：紫晶毅力獎章（⏱️ 毅力之星） */
+.tier-minutes { border-color: #A855F7; background: radial-gradient(circle at 50% 42%, #4C1D95 0%, #241142 72%); }
+.tier-minutes .css-badge-top { background: rgba(0, 0, 0, 0.28); color: #F3E8FF; }
+.tier-minutes .css-badge-tier { background-color: #FAF5FF; color: #4C1D95; border: 1.5px solid #A855F7; }
+.tier-minutes .css-badge-circle { background: linear-gradient(135deg, #FAF5FF 0%, #E9D5FF 100%); border: 6px solid #A855F7; color: #4C1D95; }
+.tier-minutes .css-medal-ribbon { background-color: #7C3AED; }
+.tier-minutes .css-badge-plaque { border: 2px solid #A855F7; }
+
+/* 特殊稱號：紅寶愛心獎章（❤️ 熱心鄰居） */
+.tier-kind { border-color: #F43F5E; background: radial-gradient(circle at 50% 42%, #9F1239 0%, #4C0519 72%); }
+.tier-kind .css-badge-top { background: rgba(0, 0, 0, 0.28); color: #FFE4E6; }
+.tier-kind .css-badge-tier { background-color: #FFF1F2; color: #881337; border: 1.5px solid #F43F5E; }
+.tier-kind .css-badge-circle { background: linear-gradient(135deg, #FFF1F2 0%, #FECDD3 100%); border: 6px solid #F43F5E; color: #881337; }
+.tier-kind .css-medal-ribbon { background-color: #E11D48; }
+.tier-kind .css-badge-plaque { border: 2px solid #F43F5E; }
+
 /* 完賽慶祝煙火覆蓋層（不阻擋點擊） */
 .fireworks-overlay {
   position: fixed;
@@ -1182,6 +1253,16 @@ details.workout-audio-details summary::-webkit-details-marker { display: none; }
   padding: 16px;
   z-index: 1000;
   overflow-y: auto;
+}
+@media (max-width: 767px) {
+  .modal-backdrop {
+    align-items: flex-start;
+    padding-top: 16px;
+    padding-bottom: 160px;
+  }
+  .modal-backdrop:focus-within {
+    padding-bottom: 42vh;
+  }
 }
 .modal-box {
   background-color: #FFFFFF;

@@ -1,4 +1,4 @@
-import { vibrateTap } from "./auth.js?v=20261202";
+import { vibrateTap } from "./auth.js?v=20261203";
 
 const GITHUB_MUSIC_API = "https://api.github.com/repos/Geroge941105/the-elderly-exercise-web/contents/music";
 const bgmPlayer = document.getElementById("bgmPlayer");
@@ -32,6 +32,7 @@ let isDucking = false;
 let duckSafetyTimer = null;
 let bgmPreviewTimer = null;
 let voicePreviewTimer = null;
+let bgmRecoveryTimer = null;
 
 // 防止 5 分鐘長時運動後半段語音被垃圾回收或吞音
 let activeUtterances = [];
@@ -107,12 +108,40 @@ function applyVoiceFileGain(targetVol) {
   }
 }
 
-export function setBgmDucking(duck, safetyMs = 6000) {
+export function isVoiceCurrentlySpeaking() {
+  const ttsBusy = "speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+  const fileBusy = !voiceFilePlayer.paused && !voiceFilePlayer.ended;
+  return Boolean(ttsBusy || fileBusy || speakDelayTimer !== null);
+}
+
+export function ensureBgmResumedIfActive() {
+  if (!bgmEnabled || !workoutState.active || workoutState.paused || bgmPlaylist.length === 0) return;
+  try {
+    if (sharedAudioCtx && sharedAudioCtx.state !== "running") {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    if (bgmPlayer.paused) {
+      if (!bgmLoadedSourceSrc) {
+        playBgmCurrentTrack(false);
+        return;
+      }
+      bgmPlayer.play().catch(() => {});
+    }
+    applyBgmGain(isDucking ? userBgmVol * 0.28 : userBgmVol, 0.25);
+  } catch (e) {}
+}
+
+export function setBgmDucking(duck, safetyMs = 8000) {
   isDucking = duck;
   if (duckSafetyTimer) { clearTimeout(duckSafetyTimer); duckSafetyTimer = null; }
   applyBgmGain(duck ? userBgmVol * 0.28 : userBgmVol, 0.25);
   if (duck) {
     duckSafetyTimer = setTimeout(() => setBgmDucking(false), safetyMs);
+  } else {
+    // 手機瀏覽器／LINE WebView 在語音結束後常會中斷音訊焦點，延遲雙重確認自動恢復背景音樂
+    ensureBgmResumedIfActive();
+    setTimeout(ensureBgmResumedIfActive, 180);
+    setTimeout(ensureBgmResumedIfActive, 520);
   }
 }
 
@@ -406,6 +435,24 @@ bgmPlayer.addEventListener("ended", () => {
   }
 });
 
+bgmPlayer.addEventListener("pause", () => {
+  // 若運動進行中且未手動暫停，卻被手機系統語音強制暫停 BGM，待語音結束後自動救回播放
+  if (!bgmEnabled || !workoutState.active || workoutState.paused || bgmPlaylist.length === 0) return;
+  if (bgmRecoveryTimer) clearInterval(bgmRecoveryTimer);
+  let attempts = 0;
+  bgmRecoveryTimer = setInterval(() => {
+    attempts++;
+    if (!bgmEnabled || !workoutState.active || workoutState.paused || !bgmPlayer.paused || attempts > 30) {
+      clearInterval(bgmRecoveryTimer);
+      bgmRecoveryTimer = null;
+      return;
+    }
+    if (!isVoiceCurrentlySpeaking()) {
+      ensureBgmResumedIfActive();
+    }
+  }, 450);
+});
+
 bgmPlayer.addEventListener("error", () => {
   if (bgmPlaylist.length === 0 || !workoutState.active || !bgmEnabled) return;
   bgmConsecutiveErrors++;
@@ -436,15 +483,21 @@ if ("speechSynthesis" in window) {
 export function startSpeechKeepAlive() {
   stopSpeechKeepAlive();
   speechKeepAliveTimer = setInterval(() => {
-    if (!workoutState.active || workoutState.paused || !voiceEnabled) return;
-    if ("speechSynthesis" in window && window.speechSynthesis.paused) {
+    if (!workoutState.active || workoutState.paused) return;
+    if (voiceEnabled && "speechSynthesis" in window && window.speechSynthesis.paused) {
       window.speechSynthesis.resume();
     }
-  }, 15000);
+    // 若行動裝置未觸發 utterance.onend，偵測到語音已播畢時自動解除壓音並恢復背景音樂
+    if (!isVoiceCurrentlySpeaking()) {
+      if (isDucking) setBgmDucking(false);
+      else if (bgmEnabled && bgmPlayer.paused) ensureBgmResumedIfActive();
+    }
+  }, 1200);
 }
 
 export function stopSpeechKeepAlive() {
   if (speechKeepAliveTimer) { clearInterval(speechKeepAliveTimer); speechKeepAliveTimer = null; }
+  if (bgmRecoveryTimer) { clearInterval(bgmRecoveryTimer); bgmRecoveryTimer = null; }
 }
 
 export function stopAllVoicePlayback() {
@@ -458,15 +511,15 @@ export function stopAllVoicePlayback() {
 export function prewarmSpeech() {
   if (!voiceEnabled || !("speechSynthesis" in window)) return;
   try {
-    window.speechSynthesis.cancel();
-    const silent = new SpeechSynthesisUtterance("");
-    silent.volume = 0;
-    window.speechSynthesis.speak(silent);
+    loadZhTwVoice();
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
   } catch (e) {}
 }
 
-export function speakText(text, audioKey = null) {
+export function speakText(text, audioKey = null, options = {}) {
+  const { interrupt = true } = options;
   if (!voiceEnabled || userVoiceVol <= 0) return;
+  if (!interrupt && isVoiceCurrentlySpeaking()) return;
 
   if (voiceMode === "taiwanese" && audioKey) {
     initAudioContext();
@@ -474,29 +527,34 @@ export function speakText(text, audioKey = null) {
     voiceFilePlayer.src = `./voice/${encodeURIComponent(audioKey)}.mp3`;
     applyVoiceFileGain(userVoiceVol);
     const release = () => setBgmDucking(false);
-    voiceFilePlayer.onplay = () => { if (bgmEnabled) setBgmDucking(true, 12000); };
+    voiceFilePlayer.onplay = () => { if (bgmEnabled) setBgmDucking(true, 14000); };
     voiceFilePlayer.onended = release;
     voiceFilePlayer.onpause = release;
     voiceFilePlayer.onabort = release;
-    voiceFilePlayer.onerror = () => { release(); speakWithTTS(text); };
-    voiceFilePlayer.play().catch(() => { release(); speakWithTTS(text); });
+    voiceFilePlayer.onerror = () => { release(); speakWithTTS(text, null, { interrupt: true }); };
+    voiceFilePlayer.play().catch(() => { release(); speakWithTTS(text, null, { interrupt: true }); });
     return;
   }
 
-  speakWithTTS(text);
+  speakWithTTS(text, null, { interrupt });
 }
 
-export function speakWithTTS(text, forceVol = null) {
+export function speakWithTTS(text, forceVol = null, options = {}) {
+  const { interrupt = true } = options;
   const vol = forceVol !== null ? forceVol : userVoiceVol;
   if (vol <= 0 || !("speechSynthesis" in window)) return;
   if (forceVol === null && !voiceEnabled) return;
+  if (!interrupt && isVoiceCurrentlySpeaking()) return;
 
   try {
-    if (speakDelayTimer) clearTimeout(speakDelayTimer);
+    if (speakDelayTimer) { clearTimeout(speakDelayTimer); speakDelayTimer = null; }
     if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-    window.speechSynthesis.cancel();
+    if (interrupt && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+      window.speechSynthesis.cancel();
+    }
 
     speakDelayTimer = setTimeout(() => {
+      speakDelayTimer = null;
       try {
         if (window.speechSynthesis.paused) window.speechSynthesis.resume();
         const u = new SpeechSynthesisUtterance(text);
@@ -507,22 +565,24 @@ export function speakWithTTS(text, forceVol = null) {
         u.pitch = 1.05;
         u.volume = clamp01(vol);
 
+        const estMs = Math.max(4500, Math.ceil((text.length * 460) / Math.max(0.65, speechRate)) + 1500);
         const cleanup = () => {
           activeUtterances = activeUtterances.filter((x) => x !== u);
           setBgmDucking(false);
         };
         u.onstart = () => {
-          if (bgmEnabled) setBgmDucking(true, Math.max(4000, text.length * 480));
+          if (bgmEnabled) setBgmDucking(true, estMs);
         };
         u.onend = cleanup;
         u.onerror = cleanup;
 
         activeUtterances.push(u);
+        if (bgmEnabled) setBgmDucking(true, estMs);
         window.speechSynthesis.speak(u);
       } catch (e) {
         setBgmDucking(false);
       }
-    }, 100);
+    }, 50);
   } catch (e) {
     setBgmDucking(false);
   }

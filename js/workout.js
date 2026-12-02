@@ -8,7 +8,7 @@ import {
   escapeHtml,
   vibrateTap,
   getLocalDateStr
-} from "./auth.js?v=20261202";
+} from "./auth.js?v=20261203";
 import {
   initAudioContext,
   prewarmSpeech,
@@ -24,8 +24,8 @@ import {
   setBgmDucking,
   startSpeechKeepAlive,
   stopSpeechKeepAlive
-} from "./audio.js?v=20261202";
-import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261202";
+} from "./audio.js?v=20261203";
+import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261203";
 
 const CHAIR_SEAT_SVG = `
   <rect x="46" y="132" width="108" height="14" rx="5" fill="#64748B"/>
@@ -36,6 +36,13 @@ const CHAIR_SIDE_SVG = `
   <rect x="20" y="102" width="12" height="86" rx="4" fill="#94A3B8"/>
   <line x1="20" y1="138" x2="56" y2="138" stroke="#94A3B8" stroke-width="9" stroke-linecap="round"/>
   <line x1="52" y1="138" x2="52" y2="188" stroke="#94A3B8" stroke-width="8" stroke-linecap="round"/>
+`;
+const CHAIR_HOLD_SVG = `
+  <line x1="20" y1="186" x2="184" y2="186" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round"/>
+  <line x1="68" y1="98" x2="64" y2="142" stroke="#475569" stroke-width="9" stroke-linecap="round"/>
+  <line x1="30" y1="142" x2="64" y2="142" stroke="#475569" stroke-width="9" stroke-linecap="round"/>
+  <line x1="34" y1="142" x2="32" y2="184" stroke="#64748B" stroke-width="7" stroke-linecap="round"/>
+  <line x1="60" y1="142" x2="64" y2="184" stroke="#64748B" stroke-width="7" stroke-linecap="round"/>
 `;
 const CHAIR_BACK_PROFILE_SVG = `
   <line x1="24" y1="186" x2="184" y2="186" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round"/>
@@ -72,7 +79,9 @@ const POSE_SVGS = {
   standArmsDown: `<svg class="svg-frame-enter" viewBox="0 0 200 200" width="100%" height="100%">${CHAIR_SIDE_SVG}<circle cx="114" cy="34" r="17" fill="#1D4ED8"/><line x1="114" y1="51" x2="114" y2="114" stroke="#0F172A" stroke-width="13" stroke-linecap="round"/><line x1="114" y1="66" x2="80" y2="110" stroke="#1D4ED8" stroke-width="11" stroke-linecap="round"/><line x1="114" y1="66" x2="148" y2="110" stroke="#1D4ED8" stroke-width="11" stroke-linecap="round"/><line x1="114" y1="114" x2="96" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><line x1="114" y1="114" x2="132" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><circle cx="97" cy="88" r="3" fill="#EFF6FF"/><circle cx="131" cy="88" r="3" fill="#EFF6FF"/><circle cx="105" cy="149" r="3" fill="#E2E8F0"/><circle cx="123" cy="149" r="3" fill="#E2E8F0"/></svg>`,
   standArmsUp: `<svg class="svg-frame-enter" viewBox="0 0 200 200" width="100%" height="100%">${CHAIR_SIDE_SVG}<g class="svg-arrow-pulse"><path d="M56 62 L56 26 M48 36 L56 24 L64 36" fill="none" stroke="#15803D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M172 62 L172 26 M164 36 L172 24 L180 36" fill="none" stroke="#15803D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="114" cy="34" r="17" fill="#15803D"/><line x1="114" y1="51" x2="114" y2="114" stroke="#0F172A" stroke-width="13" stroke-linecap="round"/><line x1="114" y1="66" x2="76" y2="24" stroke="#15803D" stroke-width="11" stroke-linecap="round"/><line x1="114" y1="66" x2="152" y2="24" stroke="#15803D" stroke-width="11" stroke-linecap="round"/><line x1="114" y1="114" x2="96" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><line x1="114" y1="114" x2="132" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><circle cx="95" cy="45" r="3" fill="#DCFCE7"/><circle cx="133" cy="45" r="3" fill="#DCFCE7"/><circle cx="105" cy="149" r="3" fill="#E2E8F0"/><circle cx="123" cy="149" r="3" fill="#E2E8F0"/></svg>`,
   standArmsWide: `<svg class="svg-frame-enter" viewBox="0 0 200 200" width="100%" height="100%">${CHAIR_SIDE_SVG}<g class="svg-arrow-pulse"><path d="M70 52 L44 52 M52 44 L42 52 L52 60" fill="none" stroke="#B45309" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M156 52 L182 52 M174 44 L184 52 L174 60" fill="none" stroke="#B45309" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="114" cy="34" r="17" fill="#B45309"/><line x1="114" y1="51" x2="114" y2="114" stroke="#0F172A" stroke-width="13" stroke-linecap="round"/><line x1="114" y1="70" x2="56" y2="70" stroke="#B45309" stroke-width="11" stroke-linecap="round"/><line x1="114" y1="70" x2="172" y2="70" stroke="#B45309" stroke-width="11" stroke-linecap="round"/><line x1="114" y1="114" x2="96" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><line x1="114" y1="114" x2="132" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><circle cx="85" cy="70" r="3" fill="#FEF3C7"/><circle cx="143" cy="70" r="3" fill="#FEF3C7"/><circle cx="105" cy="149" r="3" fill="#E2E8F0"/><circle cx="123" cy="149" r="3" fill="#E2E8F0"/></svg>`,
-  standKneeLift: `<svg class="svg-frame-enter" viewBox="0 0 200 200" width="100%" height="100%">${CHAIR_SIDE_SVG}<g class="svg-arrow-pulse"><path d="M174 152 L174 116 M166 126 L174 114 L182 126" fill="none" stroke="#15803D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="114" cy="34" r="17" fill="#1D4ED8"/><line x1="114" y1="51" x2="114" y2="114" stroke="#0F172A" stroke-width="13" stroke-linecap="round"/><line x1="114" y1="68" x2="32" y2="104" stroke="#1D4ED8" stroke-width="10" stroke-linecap="round"/><line x1="114" y1="68" x2="148" y2="102" stroke="#1D4ED8" stroke-width="10" stroke-linecap="round"/><line x1="114" y1="114" x2="98" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><polyline points="114,114 152,118 152,164" fill="none" stroke="#15803D" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="73" cy="86" r="2.8" fill="#EFF6FF"/><circle cx="131" cy="85" r="2.8" fill="#EFF6FF"/><circle cx="106" cy="149" r="3" fill="#E2E8F0"/><circle cx="152" cy="118" r="3.2" fill="#DCFCE7"/></svg>`,
+  standHoldChairReady: `<svg class="svg-frame-enter" viewBox="0 0 200 200" width="100%" height="100%">${CHAIR_HOLD_SVG}<circle cx="118" cy="34" r="17" fill="#1D4ED8"/><line x1="118" y1="51" x2="118" y2="114" stroke="#0F172A" stroke-width="13" stroke-linecap="round"/><polyline points="118,68 94,90 68,98" fill="none" stroke="#1D4ED8" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="118,68 142,92 132,112" fill="none" stroke="#1D4ED8" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="118" y1="114" x2="102" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><line x1="118" y1="114" x2="134" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><circle cx="94" cy="90" r="3" fill="#EFF6FF"/><circle cx="142" cy="92" r="3" fill="#EFF6FF"/><circle cx="110" cy="149" r="3" fill="#E2E8F0"/><circle cx="126" cy="149" r="3" fill="#E2E8F0"/></svg>`,
+  standKneeLift: `<svg class="svg-frame-enter" viewBox="0 0 200 200" width="100%" height="100%">${CHAIR_HOLD_SVG}<g class="svg-arrow-pulse"><path d="M176 150 L176 114 M168 124 L176 112 L184 124" fill="none" stroke="#15803D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="118" cy="34" r="17" fill="#15803D"/><line x1="118" y1="51" x2="118" y2="114" stroke="#0F172A" stroke-width="13" stroke-linecap="round"/><polyline points="118,68 94,90 68,98" fill="none" stroke="#1D4ED8" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="118,68 142,92 132,112" fill="none" stroke="#1D4ED8" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="118" y1="114" x2="102" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><polyline points="118,114 152,110 152,158" fill="none" stroke="#15803D" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="94" cy="90" r="3" fill="#EFF6FF"/><circle cx="142" cy="92" r="3" fill="#EFF6FF"/><circle cx="110" cy="149" r="3" fill="#E2E8F0"/><circle cx="152" cy="110" r="3.2" fill="#DCFCE7"/></svg>`,
+  standKneeLiftLeft: `<svg class="svg-frame-enter" viewBox="0 0 200 200" width="100%" height="100%">${CHAIR_HOLD_SVG}<g class="svg-arrow-pulse"><path d="M82 146 L82 114 M75 123 L82 112 L89 123" fill="none" stroke="#15803D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="118" cy="34" r="17" fill="#15803D"/><line x1="118" y1="51" x2="118" y2="114" stroke="#0F172A" stroke-width="13" stroke-linecap="round"/><polyline points="118,68 94,90 68,98" fill="none" stroke="#1D4ED8" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="118,68 142,92 132,112" fill="none" stroke="#1D4ED8" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="118" y1="114" x2="134" y2="184" stroke="#0F172A" stroke-width="12" stroke-linecap="round"/><polyline points="118,114 96,110 96,158" fill="none" stroke="#15803D" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="94" cy="90" r="3" fill="#EFF6FF"/><circle cx="142" cy="92" r="3" fill="#EFF6FF"/><circle cx="126" cy="149" r="3" fill="#E2E8F0"/><circle cx="96" cy="110" r="3.2" fill="#DCFCE7"/></svg>`,
   /* ===== 站姿防跌側面（清楚呈現面向、臀部、大腿、膝蓋、小腿與鞋型） ===== */
   standChairReady: `<svg class="svg-frame-enter" viewBox="0 0 200 200" width="100%" height="100%">${CHAIR_BACK_PROFILE_SVG}
     <!-- 頭部與面向左的側臉輪廓 -->
@@ -234,7 +243,7 @@ const POSE_SVGS = {
 
 const DEFAULT_ROUTINES = {
   easy: {
-    name: "簡單模式（5分鐘坐姿伸展）", minutes: 5, prepSec: 5, restSec: 8,
+    name: "簡單模式（5分鐘坐姿伸展）", minutes: 5, prepSec: 8, restSec: 8,
     steps: [
       { title: "第一組：往上伸懶腰", duration: 40, audioKey: "easy_1", instruction: "坐在穩固的椅子上，吸氣時雙手向上舉高伸懶腰，吐氣時放鬆放下。", frames: [{ label: "預備：坐姿雙手自然垂放", breath: "吸氣預備", svgKey: "seatedArmsDown" }, { label: "伸展：雙手往上伸懶腰", breath: "慢慢吐氣", svgKey: "seatedArmsUp" }] },
       { title: "第二組：左右彎個腰", duration: 40, audioKey: "easy_2", instruction: "一手輕扶腰部，另一手高舉過頭慢慢向側邊彎腰，左右交替伸展側腰。", frames: [{ label: "預備：坐正深呼吸", breath: "吸氣預備", svgKey: "seatedArmsDown" }, { label: "向左彎腰伸展", breath: "慢慢吐氣", svgKey: "seatedSideBendLeft" }, { label: "回正：放鬆肩膀", breath: "吸氣回正", svgKey: "seatedArmsDown" }, { label: "向右彎腰伸展", breath: "慢慢吐氣", svgKey: "seatedSideBendRight" }] },
@@ -245,17 +254,17 @@ const DEFAULT_ROUTINES = {
     ]
   },
   medium: {
-    name: "中等模式（8分鐘站立防跌）", minutes: 8, prepSec: 5, restSec: 10,
+    name: "中等模式（8分鐘站立防跌）", minutes: 8, prepSec: 8, restSec: 10,
     steps: [
       { title: "第一組：站姿雙臂向上伸展", duration: 80, audioKey: "med_1", instruction: "雙腳與肩同寬站穩在椅背旁，吸氣雙手向上延伸活動肩關節。", frames: [{ label: "預備：站姿雙手垂放", breath: "吸氣預備", svgKey: "standArmsDown" }, { label: "伸展：雙手向上延伸", breath: "慢慢吐氣", svgKey: "standArmsUp" }] },
       { title: "第二組：站姿平舉擴胸平衡", duration: 80, audioKey: "med_2", instruction: "雙臂向兩側平舉展開，保持呼吸順暢與身體穩定。", frames: [{ label: "預備：放鬆肩頸", breath: "吸氣預備", svgKey: "standArmsDown" }, { label: "平舉：雙手向兩側展開", breath: "慢慢吐氣", svgKey: "standArmsWide" }] },
       { title: "第三組：扶椅背踮腳尖運動", duration: 90, audioKey: "med_3", instruction: "雙手扶穩椅背，雙腳腳尖慢慢踮高，感受小腿出力再緩緩放下，強化防跌肌力。", frames: [{ label: "預備：雙手扶椅背站穩", breath: "吸氣預備", svgKey: "standChairReady" }, { label: "踮腳尖：腳跟慢慢踮高", breath: "慢慢吐氣", svgKey: "standHeelRaise" }] },
       { title: "第四組：扶椅背翹腳尖運動", duration: 90, audioKey: "med_4", instruction: "雙手扶穩椅背，腳跟踩穩地面，將雙腳腳尖向上翹高，訓練小腿前側預防絆倒。", frames: [{ label: "預備：雙腳平放地面", breath: "吸氣預備", svgKey: "standChairReady" }, { label: "翹腳尖：雙腳腳尖翹高", breath: "慢慢吐氣", svgKey: "standToeRaise" }] },
-      { title: "第五組：扶椅原地高抬腿踏步", duration: 90, audioKey: "med_5", instruction: "單手扶穩椅背，跟著節拍慢慢原地抬膝踏步，注意安全。", frames: [{ label: "預備：雙腳站穩扶好椅背", breath: "吸氣預備", svgKey: "standArmsDown" }, { label: "踏步：膝蓋抬高踏步", breath: "慢慢吐氣", svgKey: "standKneeLift" }] }
+      { title: "第五組：扶椅原地高抬腿踏步", duration: 90, audioKey: "med_5", instruction: "單手持續扶穩椅背，左右腳輪流慢慢抬膝踏步，注意安全。", frames: [{ label: "預備：單手扶穩椅背", breath: "吸氣預備", svgKey: "standHoldChairReady" }, { label: "踏步：抬起右膝", breath: "慢慢吐氣", svgKey: "standKneeLift" }, { label: "回正：雙腳站穩", breath: "吸氣預備", svgKey: "standHoldChairReady" }, { label: "踏步：抬起左膝", breath: "慢慢吐氣", svgKey: "standKneeLiftLeft" }] }
     ]
   },
   band: {
-    name: "彈力帶肌力模式（10分鐘穩糖訓練）", minutes: 10, prepSec: 6, restSec: 10,
+    name: "彈力帶肌力模式（10分鐘穩糖訓練）", minutes: 10, prepSec: 9, restSec: 10,
     steps: [
       { title: "第一組：三角肌（水平拉開）", duration: 90, audioKey: "band_1", instruction: "坐姿雙手向前伸直握住彈力帶，吐氣時水平向兩邊拉開，注意高度不要高於肩膀。", frames: [{ label: "預備：雙手前伸握彈力帶", breath: "吸氣預備", svgKey: "bandDeltoidReady" }, { label: "拉開：水平向兩邊拉開", breath: "吐氣用力", svgKey: "bandDeltoidPull" }] },
       { title: "第二組：肱二頭肌（手臂彎舉）", duration: 90, audioKey: "band_2", instruction: "雙腳踩穩彈力帶，雙手放膝蓋兩側夾緊腋下，吐氣時手肘慢慢彎曲朝肩膀靠近。", frames: [{ label: "預備：雙腳踩帶、手放膝旁", breath: "吸氣預備", svgKey: "bandBicepReady" }, { label: "彎舉：拳頭朝肩膀靠近", breath: "吐氣用力", svgKey: "bandBicepCurl" }] },
@@ -438,11 +447,13 @@ function enterPrepPhase() {
 
   setBreathVisual("inhale", "深呼吸預備");
   updateTimerDisplay(prepSec);
-  speakText(
-    isBandMode
-      ? `準備開始${currentRoutine.name}，請坐穩並準備好彈力帶，記得用力時吐氣、不要憋氣喔。`
-      : `準備開始${currentRoutine.name}，請先坐穩或扶好椅背。`
-  );
+  let prepSpeech = "準備開始坐姿伸展運動，請先坐穩椅子喔！";
+  if (isBandMode) {
+    prepSpeech = "準備開始彈力帶肌力訓練，請坐穩並拿好彈力帶，用力時記得吐氣、不要憋氣喔！";
+  } else if (currentModeKey === "medium") {
+    prepSpeech = "準備開始站立防跌運動，請站穩並扶好椅背喔！";
+  }
+  speakText(prepSpeech);
 }
 
 function enterExercisePhase(idx) {
@@ -518,7 +529,7 @@ function onTimerTick() {
     if (currentPhase === "prep" && secLeft > 0 && secLeft <= 3) playRhythmTone(true);
     if (currentPhase === "exercise" && secLeft === 10 && !tenSecWarned && phaseDurationMs > 12000) {
       tenSecWarned = true;
-      speakText("阿公阿嬤很棒喔，剩下十秒鐘，加油！");
+      speakText("很棒喔，剩下十秒鐘，加油！", null, { interrupt: false });
     }
   }
 
@@ -559,7 +570,11 @@ export function repeatVoice() {
     const step = currentRoutine.steps[currentStepIdx];
     speakText(`${step.title}。${step.instruction}`, step.audioKey);
   } else if (currentPhase === "prep") {
-    speakText("請先坐穩或扶好椅背，準備開始運動！");
+    speakText(
+      currentModeKey === "band"
+        ? "請坐穩並拿好彈力帶，用力時記得吐氣、不要憋氣喔！"
+        : "請先坐穩或扶好椅背，準備開始運動！"
+    );
   } else if (currentPhase === "rest") {
     speakText(`休息一下，下一個動作是：${currentRoutine.steps[currentStepIdx + 1].title}`);
   }

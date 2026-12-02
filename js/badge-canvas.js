@@ -1,4 +1,4 @@
-import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261202";
+import { getProfile, getEquippedBadge, getCardTierTheme, vibrateTap } from "./auth.js?v=20261203";
 
 let latestBadgeDataUrl = "";
 let latestBadgeMeta = { streakDays: 1, routineName: "", dateStr: "", minutes: 0 };
@@ -34,7 +34,38 @@ function pickDailyQuote(streakDays, dateStr) {
 }
 
 function getMedalPalette(days, equippedBadgeId = "") {
-  // 非特定天數的專屬榮譽稱號：配戴「毅力之星」或「熱心鄰居」時，呈現專屬寶石金屬獎章！
+  // 非特定天數的專屬榮譽稱號：配戴「新手報到」、「毅力之星」或「熱心鄰居」時，呈現專屬寶石金屬獎章！
+  if (equippedBadgeId === "newbie" && (Number(days) || 1) < 3) {
+    return {
+      tierTitle: "翡翠新芽獎章",
+      crestType: "diamond",
+      stars: "★",
+      bgTop: "#064E3B",
+      bgMid: "#115E59",
+      bgBottom: "#042F2E",
+      rayColor: "rgba(167, 243, 208, 0.13)",
+      glowColor: "rgba(52, 211, 153, 0.38)",
+      frameOuter: "#10B981",
+      frameInner: "rgba(167, 243, 208, 0.52)",
+      ribbonMain: "#059669",
+      ribbonDark: "#065F46",
+      ribbonTrim: "#FDE047",
+      metalLight: "#ECFDF5",
+      metalMid: "#10B981",
+      metalDark: "#065F46",
+      faceTop: "#ECFDF5",
+      faceBottom: "#A7F3D0",
+      faceBorder: "#059669",
+      numColor: "#064E3B",
+      laurelLight: "#A7F3D0",
+      laurelDark: "#10B981",
+      sparkleColors: ["#D1FAE5", "#FDE047", "#FFFFFF", "#6EE7B7"],
+      plaqueBg: "#F6FEF9",
+      plaqueBorder: "#10B981",
+      plaqueText: "#065F46",
+      stampColor: "#DC2626"
+    };
+  }
   if (equippedBadgeId === "minutes30") {
     return {
       tierTitle: "紫晶毅力獎章",
@@ -711,18 +742,20 @@ export function launchCelebrationFireworks(durationMs = 3000) {
 export async function shareBadge() {
   vibrateTap();
   const profile = getProfile();
+  if (!profile) return;
   const canvas = document.getElementById("badgeCanvas");
   const fileName = `健康成就徽章_${profile.name}_連續${latestBadgeMeta.streakDays}天.png`;
+  const shareText = `我是${profile.name}，今天在「健康動一動」完成了「${latestBadgeMeta.routineName}」，達成連續運動 ${latestBadgeMeta.streakDays} 天！`;
 
-  if (navigator.share && canvas.toBlob) {
+  if (navigator.share && canvas && canvas.toBlob) {
     try {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       if (blob) {
         const file = new File([blob], fileName, { type: "image/png" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: "數位社會處方｜健康運動成就卡",
-            text: `我是${profile.name}，今天完成了「${latestBadgeMeta.routineName}」，連續運動 ${latestBadgeMeta.streakDays} 天！`,
+            title: "健康動一動｜榮譽運動獎章",
+            text: shareText,
             files: [file]
           });
           return;
@@ -732,7 +765,12 @@ export async function shareBadge() {
       if (err && err.name === "AbortError") return;
     }
   }
+
+  // 電腦版瀏覽器不支援直接附加圖片檔至原生分享時：自動下載獎章圖片並開啟 LINE 官方電腦版分享視窗
   downloadBadge();
+  const pageUrl = location.href.startsWith("http") ? location.href.split("?")[0] : "https://geroge941105.github.io/the-elderly-exercise-web/";
+  const lineShareUrl = `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(pageUrl)}&text=${encodeURIComponent(shareText)}`;
+  window.open(lineShareUrl, "line_share_popup", "width=560,height=640,menubar=no,toolbar=no,resizable=yes,scrollbars=yes");
 }
 
 export function downloadBadge() {

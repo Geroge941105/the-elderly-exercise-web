@@ -14,7 +14,7 @@ import {
   closeProfileModal,
   logoutToAuthGate,
   bootAuth
-} from "./auth.js?v=20261202";
+} from "./auth.js?v=20261203";
 
 import {
   loadMusicPlaylist,
@@ -30,9 +30,9 @@ import {
   stepBgmVolume,
   scheduleVoicePreview,
   nextTrack
-} from "./audio.js?v=20261202";
+} from "./audio.js?v=20261203";
 
-import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261202";
+import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261203";
 
 import {
   loadExternalRoutines,
@@ -49,7 +49,7 @@ import {
   confirmStopWorkout,
   resetToHome,
   renderExercisePreviews
-} from "./workout.js?v=20261202";
+} from "./workout.js?v=20261203";
 
 import {
   registerSocialCallbacks,
@@ -62,7 +62,7 @@ import {
   toggleReaction,
   flushOfflinePostQueue,
   resetSocialPublishFlag
-} from "./social.js?v=20261202";
+} from "./social.js?v=20261203";
 
 /* =========================================
    字體大小無障礙切換與離線／PWA 狀態
@@ -188,5 +188,15 @@ loadExternalRoutines().then(() => renderExercisePreviews());
 window.addEventListener("online", updateOnlineStatus);
 window.addEventListener("offline", updateOnlineStatus);
 updateOnlineStatus();
+
+// 手機虛擬鍵盤彈出時，自動將輸入框平滑捲動至可視中央，避免擋住姓名／綽號欄位與下方送出鈕
+document.addEventListener("focusin", (e) => {
+  const el = e.target;
+  if (!el || el.tagName !== "INPUT" || window.innerWidth > 768) return;
+  if (el.type === "range" || el.type === "checkbox" || el.type === "radio") return;
+  setTimeout(() => {
+    try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {}
+  }, 280);
+});
 
 bootAuth();

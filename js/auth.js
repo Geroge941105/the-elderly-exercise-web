@@ -283,6 +283,7 @@ function showAuthError(msg) {
   } else {
     box.textContent = msg;
     box.classList.remove("hidden");
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 }
 
@@ -365,19 +366,21 @@ export async function submitAuthGate() {
 
     const user = await ensureAnonymousAuth();
 
-    // 步驟 1：憑 SHA-256 精準檢查是否為既有使用者（換手機／重登找回紀錄）
-    const vaultSnap = await getDoc(doc(db, "recovery_vault", pendingVaultKey));
+    // 同步並行查詢私密保險箱與公開名冊，大幅減少手機版驗證等待與卡頓感
+    const [vaultSnap, rosterSnap] = await Promise.all([
+      getDoc(doc(db, "recovery_vault", pendingVaultKey)),
+      getDocs(query(rosterCollection, where("name", "==", name)))
+    ]);
+
     if (vaultSnap.exists()) {
       clearFailedGuesses();
       const recovered = vaultSnap.data();
       if (nickname && !recovered.nickname) recovered.nickname = nickname;
       enterAppWithProfile({ ...recovered, uid: user.uid, vaultKey: pendingVaultKey });
-      await syncProfileToCloud();
+      syncProfileToCloud();
       return;
     }
 
-    // 步驟 2：檢查公開名冊是否有同名鄰居
-    const rosterSnap = await getDocs(query(rosterCollection, where("name", "==", name)));
     if (rosterSnap.empty) {
       clearFailedGuesses();
       await finishNewRegistration(name, nickname, pendingVaultKey, "01", user.uid);
@@ -396,8 +399,10 @@ export async function submitAuthGate() {
         })}（累計 ${p.totalMinutes || 0} 分鐘）</div>`)
         .join("");
 
+      const colPanel = document.getElementById("collisionPanel");
       document.getElementById("collisionPinInput").value = "";
-      document.getElementById("collisionPanel").classList.remove("hidden");
+      colPanel.classList.remove("hidden");
+      requestAnimationFrame(() => colPanel.scrollIntoView({ behavior: "smooth", block: "nearest" }));
     }
   } catch (err) {
     console.error("報到失敗：", err);
@@ -440,7 +445,7 @@ export async function claimExistingProfile() {
     if (snap.exists()) {
       clearFailedGuesses();
       enterAppWithProfile({ ...snap.data(), uid: user.uid, vaultKey: key });
-      await syncProfileToCloud();
+      syncProfileToCloud();
     } else {
       const st = recordFailedGuess();
       if (st.until > Date.now()) {
