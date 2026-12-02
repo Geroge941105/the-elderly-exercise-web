@@ -21,9 +21,9 @@ import {
   vibrateTap,
   saveProfileLocal,
   syncProfileToCloud
-} from "./auth.js?v=20261204";
-import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261204";
-import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261204";
+} from "./auth.js?v=20261207";
+import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261207";
+import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261207";
 
 const WALL_PAGE_SIZE = 15;
 let wallFilter = "all";
@@ -37,7 +37,13 @@ let wallSubscribed = false;
 let badgePublished = false;
 
 const pendingReactions = new Set();
-let userReactedMap = JSON.parse(localStorage.getItem("usr_reacted_map") || "{}");
+let userReactedMap = {};
+try {
+  const parsed = JSON.parse(localStorage.getItem("usr_reacted_map") || "{}");
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) userReactedMap = parsed;
+} catch (e) {
+  userReactedMap = {};
+}
 
 const callbacks = { onSwitchTab: () => {} };
 export function registerSocialCallbacks(cbs) { Object.assign(callbacks, cbs); }

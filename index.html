@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#134E4A" />
   <meta name="description" content="數位社會處方｜專為高齡者設計的無障礙極簡運動引導與零打字親友社群平台" />
-  <link rel="stylesheet" href="./css/style.css?v=20261204" />
+  <link rel="stylesheet" href="./css/style.css?v=20261207" />
   <title>健康動一動｜長青友善極簡運動平台</title>
 </head>
 <body>
@@ -48,6 +48,16 @@
         <div class="form-hint">🔒 此密碼會加密儲存且不會出現在動態牆，用於防冒用與換手機找回紀錄。</div>
       </div>
 
+      <div class="form-group">
+        <label for="authPinHintInput">4. 忘記密碼小提示（選填，怕忘記時給自己看）</label>
+        <div class="preset-name-row">
+          <button type="button" class="preset-chip" onclick="pickAuthPinHint('我的生日月日')">🎂 生日月日</button>
+          <button type="button" class="preset-chip" onclick="pickAuthPinHint('手機後四碼')">📱 手機後四碼</button>
+          <button type="button" class="preset-chip" onclick="pickAuthPinHint('家裡門牌號碼')">🏠 家裡門牌</button>
+        </div>
+        <input type="text" id="authPinHintInput" maxlength="16" placeholder="只寫提示（勿填密碼數字喔！）" autocomplete="off" />
+      </div>
+
       <button class="btn-large btn-success" id="btnAuthSubmit" style="width: 100%;" onclick="submitAuthGate()">
         ✅ 報到並進入運動平台
       </button>
@@ -73,6 +83,15 @@
         <button class="btn-large btn-success" style="width: 100%;" id="btnCreateDistinct" onclick="createDistinctProfile()">
           ✨ 選項 B：我是另一位同名鄰居（使用剛輸入的密碼建立全新資料）
         </button>
+
+        <details class="forgot-pin-help">
+          <summary>❓ 忘記 4 碼通關密碼怎麼辦？（點我看解決方法）</summary>
+          <ol>
+            <li><strong>先看上方提示語</strong>：參考自己當初留下的小提示（常見為生日月日、手機或門牌後 4 碼）。</li>
+            <li><strong>原本手機還在身邊</strong>：打開原手機的「健康動一動」→ 點右上角「✏️ 個人檔案」→ 展開「🔑 重設 4 碼通關密碼」即可直接設新密碼。</li>
+            <li><strong>真的想不起來</strong>：為保護每位長輩的隱私，系統無法繞過密碼開啟舊紀錄；請直接按上方「<strong>選項 B</strong>」改用新 4 碼建立新編號繼續運動！</li>
+          </ol>
+        </details>
       </div>
     </div>
   </section>
@@ -123,10 +142,9 @@
 
             <div class="audio-panel">
               <div class="audio-panel-header">
-                <span class="audio-panel-title">🎛️ 聲音與音量設定（可各自靜音與即時試聽）</span>
-                <button class="voice-mode-btn" data-voice-mode onclick="toggleVoiceMode()">🗣️ 語音：國語合成</button>
+                <span class="audio-panel-title">🔊 引導語音設定（可靜音、調整大小與試聽）</span>
               </div>
-              <div class="audio-channels two-col">
+              <div class="audio-channels">
                 <div class="channel-box">
                   <button class="audio-toggle-btn on" data-voice-toggle onclick="toggleVoice()">🔊 引導語音：開啟</button>
                   <div class="vol-meta-row">
@@ -139,23 +157,6 @@
                     <button class="vol-step-btn" aria-label="提高語音音量" onclick="stepVoiceVolume(10)">＋</button>
                   </div>
                 </div>
-
-                <div class="channel-box">
-                  <button class="audio-toggle-btn bgm-on" data-bgm-toggle onclick="toggleBgm()">🎵 背景音樂：開啟</button>
-                  <div class="vol-meta-row">
-                    <span>音樂大小（調完試聽 2 秒）</span>
-                    <span class="vol-level-tag" data-bgm-label>35% 小聲</span>
-                  </div>
-                  <div class="vol-control-row">
-                    <button class="vol-step-btn" aria-label="降低音樂音量" onclick="stepBgmVolume(-10)">−</button>
-                    <input class="vol-slider bgm-slider" type="range" min="0" max="100" step="5" value="35" data-bgm-slider oninput="onBgmSliderInput(this.value, true)" aria-label="背景音樂音量" />
-                    <button class="vol-step-btn" aria-label="提高音樂音量" onclick="stepBgmVolume(10)">＋</button>
-                  </div>
-                </div>
-              </div>
-              <div class="bgm-bar">
-                <span class="bgm-track-info" data-bgm-status>🎵 正在載入音樂清單...</span>
-                <button class="bgm-next-btn" data-bgm-next onclick="nextTrack()" disabled>⏭ 換下一首</button>
               </div>
             </div>
 
@@ -245,7 +246,7 @@
 
               <details class="workout-audio-details" id="workoutAudioDetails">
                 <summary>
-                  <span>🎛️ 調整語音／音樂音量與切歌</span>
+                  <span>🔊 調整引導語音音量</span>
                   <span style="font-size: 0.85rem; color: var(--text-sub);">點此展開 ▾</span>
                 </summary>
                 <div class="audio-channels" style="margin-top: 10px;">
@@ -261,23 +262,6 @@
                       <button class="vol-step-btn" aria-label="提高語音音量" onclick="stepVoiceVolume(10)">＋</button>
                     </div>
                   </div>
-
-                  <div class="channel-box">
-                    <button class="audio-toggle-btn bgm-on" data-bgm-toggle onclick="toggleBgm()">🎵 背景音樂：開啟</button>
-                    <div class="vol-meta-row">
-                      <span>音樂大小</span>
-                      <span class="vol-level-tag" data-bgm-label>35% 小聲</span>
-                    </div>
-                    <div class="vol-control-row">
-                      <button class="vol-step-btn" aria-label="降低音樂音量" onclick="stepBgmVolume(-10)">−</button>
-                      <input class="vol-slider bgm-slider" type="range" min="0" max="100" step="5" value="35" data-bgm-slider oninput="onBgmSliderInput(this.value, false)" aria-label="背景音樂音量" />
-                      <button class="vol-step-btn" aria-label="提高音樂音量" onclick="stepBgmVolume(10)">＋</button>
-                    </div>
-                  </div>
-                </div>
-                <div class="bgm-bar">
-                  <span class="bgm-track-info" data-bgm-status>🎵 正在載入音樂清單...</span>
-                  <button class="bgm-next-btn" data-bgm-next onclick="nextTrack()" disabled>⏭ 換下一首</button>
                 </div>
               </details>
             </div>
@@ -291,13 +275,13 @@
             <div class="complete-note" id="completeStatusText" style="margin: 0; background: rgba(255,255,255,0.85);">系統已自動為您記錄簽到天數，並製作專屬成就徽章：</div>
           </div>
 
-          <div class="canvas-wrapper">
+          <div class="canvas-wrapper" id="completeBadgeWrap">
             <canvas id="badgeCanvas" width="640" height="480" class="hidden"></canvas>
             <img id="badgePreviewImg" class="badge-preview-img" alt="數位健康成就徽章" />
             <p class="save-hint">💡 若使用手機或 LINE 開啟，可直接長按上方圖片儲存至相簿</p>
           </div>
 
-          <div class="identity-preview-box">
+          <div class="identity-preview-box" id="completeIdentityWrap">
             <div>
               <div style="font-size: 0.9rem; color: var(--text-sub); font-weight: 700; margin-bottom: 4px;">將以此身分與稱號發布：</div>
               <div id="completeIdentityStrip"></div>
@@ -308,7 +292,7 @@
           <div class="action-row" style="margin-bottom: 10px;">
             <button class="btn-large btn-success" id="btnPublish" onclick="publishToWall()">📢 一鍵發布到雲端動態牆</button>
           </div>
-          <div class="action-row" style="margin-bottom: 10px;">
+          <div class="action-row" id="completeShareRow" style="margin-bottom: 10px;">
             <button class="btn-large btn-primary" onclick="shareBadge()">📤 分享給親友 (LINE)</button>
             <button class="btn-large btn-outline" onclick="downloadBadge()">💾 下載徽章圖片</button>
           </div>
@@ -321,7 +305,7 @@
       <!-- 分頁二：雲端同步零打字社群動態牆 -->
       <section id="sectionSocial" class="section">
         <div id="socialPausedBanner" class="resume-workout-banner hidden">
-          <span style="font-weight: 800; color: #78350F;">⏸ 您剛才的運動與音樂已自動暫停</span>
+          <span style="font-weight: 800; color: #78350F;">⏸ 您剛才的運動與語音引導已自動暫停</span>
           <button class="btn-primary" style="padding: 9px 16px; border: none; border-radius: 10px; color: #fff; font-size: 1rem; font-weight: 800; cursor: pointer;" onclick="switchTab('exercise')">
             返回繼續運動
           </button>
@@ -347,7 +331,27 @@
     </main>
 
     <footer>
-      <div>數位社會處方｜長青友善極簡運動平台</div>
+      <div>健康動一動｜長青友善極簡運動平台</div>
+      <details class="ref-sources-details">
+        <summary>📚 動作設計參考來源與原創聲明（點此檢視）</summary>
+        <p class="ref-note">
+          本網站所有動作圖示與引導文字皆為團隊以 SVG 向量圖形重新原創設計與編寫，未直接轉載外部原圖；動作醫學與姿勢原則參考自下列公開衛教資訊：
+        </p>
+        <ol class="ref-list">
+          <li>
+            <strong>坐姿伸展 6 式</strong>：衛生福利部國民健康署〈長者坐著動，也能動得好！〉（轉載發布：國軍退除役官兵輔導委員會 中彰榮譽國民之家，110-09-06）—
+            <a href="https://www.vac.gov.tw/cp-3232-113304-206.html" target="_blank" rel="noopener noreferrer">查看來源</a>
+          </li>
+          <li>
+            <strong>站立防跌平衡動作</strong>：TVBS《健康2.0》〈「跌倒」是長者健康殺手！醫教「6動作」鍛鍊平衡與肌力 遠離跌倒危機〉（受訪指導與原圖示提供：李炎諭醫師／梁萱琪編輯整理）—
+            <a href="https://health.tvbs.com.tw/nutrition/340912" target="_blank" rel="noopener noreferrer">查看來源</a>
+          </li>
+          <li>
+            <strong>居家彈力帶控糖肌力 6 部位</strong>：台南市立醫院（委託秀傳醫療社團法人經營）× 力躍運動（LI YAO POWER）〈彈力控糖・守護健康：糖尿病患者居家彈力帶運動指南〉（文：田馥甄）—
+            <a href="https://liyao-power.com/20260731-2/" target="_blank" rel="noopener noreferrer">查看來源</a>
+          </li>
+        </ol>
+      </details>
     </footer>
   </div>
 
@@ -397,14 +401,33 @@
         <button class="btn-large btn-outline" onclick="closeProfileModal()">關閉</button>
       </div>
 
-      <button class="btn-large btn-warning" style="width: 100%;" onclick="logoutToAuthGate()">
+      <details class="pin-reset-details" id="pinResetDetails">
+        <summary>🔑 忘記舊密碼？重設 4 碼通關密碼與提示語 ▾</summary>
+        <p class="form-hint" style="margin: 8px 0 10px;">
+          在此裝置已登入的狀態下，您可以直接重設新的 4 碼通關密碼或修改提示語，原本的運動紀錄都會完整保留。
+        </p>
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label for="editPinHintInput" style="font-size: 0.94rem;">忘記密碼小提示（選填，16 字內，勿填密碼數字）：</label>
+          <input type="text" id="editPinHintInput" maxlength="16" placeholder="例如：我的生日月日、家裡門牌" autocomplete="off" />
+        </div>
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label for="editNewPinInput" style="font-size: 0.94rem;">設定新的 4 碼通關密碼（若只改提示語可留空）：</label>
+          <div class="pin-input-wrap">
+            <input type="text" id="editNewPinInput" class="pin-masked" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="輸入新的 4 個數字" autocomplete="one-time-code" />
+            <button type="button" class="pin-eye-btn" id="btnToggleNewPinVis" onclick="toggleNewPinVisibility()">👁️ 顯示</button>
+          </div>
+        </div>
+        <div id="pinResetMsg" class="pin-reset-msg hidden" role="status"></div>
+        <button type="button" class="btn-large btn-primary" id="btnUpdatePin" style="width: 100%; padding: 11px; font-size: 1rem;" onclick="updatePinAndHint()">
+          🔐 儲存新密碼與提示語
+        </button>
+      </details>
+
+      <button class="btn-large btn-warning" style="width: 100%; margin-top: 12px;" onclick="logoutToAuthGate()">
         🔄 切換其他使用者／登出
       </button>
     </div>
   </div>
-
-  <audio id="bgmPlayer" preload="none"></audio>
-  <audio id="voiceFilePlayer" preload="none"></audio>
 
   <canvas id="fireworksCanvas" class="fireworks-overlay hidden" aria-hidden="true"></canvas>
 
@@ -421,6 +444,6 @@
       }).catch(() => {});
     }
   </script>
-  <script type="module" src="./js/main.js?v=20261204"></script>
+  <script type="module" src="./js/main.js?v=20261207"></script>
 </body>
 </html>

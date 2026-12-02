@@ -8,24 +8,20 @@ import {
   escapeHtml,
   vibrateTap,
   getLocalDateStr
-} from "./auth.js?v=20261204";
+} from "./auth.js?v=20261207";
 import {
   initAudioContext,
   prewarmSpeech,
   speakText,
   stopAllVoicePlayback,
   playRhythmTone,
-  playBgmCurrentTrack,
-  pauseBgm,
-  stopBgmPreview,
   updateAudioControlsUI,
   getAudioState,
   setWorkoutAudioState,
-  setBgmDucking,
   startSpeechKeepAlive,
   stopSpeechKeepAlive
-} from "./audio.js?v=20261204";
-import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261204";
+} from "./audio.js?v=20261207";
+import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261207";
 
 const CHAIR_SEAT_SVG = `
   <rect x="46" y="132" width="108" height="14" rx="5" fill="#64748B"/>
@@ -394,7 +390,6 @@ export function startWorkout(modeKey) {
   vibrateTap(30);
   initAudioContext();
   prewarmSpeech();
-  stopBgmPreview();
   if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
 
   currentModeKey = modeKey;
@@ -417,8 +412,7 @@ export function startWorkout(modeKey) {
   document.getElementById("viewActive").classList.remove("hidden");
 
   requestWakeLock();
-  if (getAudioState().bgmEnabled) playBgmCurrentTrack(false);
-  else updateAudioControlsUI();
+  updateAudioControlsUI();
 
   enterPrepPhase();
   tickInterval = setInterval(onTimerTick, 250);
@@ -510,7 +504,8 @@ function enterRestPhase(nextIdx) {
 
 function advancePhase(isSkipped = false) {
   if (currentPhase === "exercise") {
-    const actualSpentSec = Math.max(0, (phaseDurationMs - phaseRemainingMs) / 1000);
+    const remainingNow = isPaused ? phaseRemainingMs : Math.max(0, phaseEndTimestamp - Date.now());
+    const actualSpentSec = Math.max(0, (phaseDurationMs - remainingNow) / 1000);
     // 手動跳過且該動作做不到 15 秒時，不計入實際運動時間，避免慢速連點跳過也累計分鐘數
     if (!isSkipped || actualSpentSec >= 15) {
       actualExerciseSec += actualSpentSec;
@@ -562,7 +557,6 @@ export function skipCurrentPhase() {
     isPaused = false;
     setWorkoutAudioState({ paused: false });
     updatePauseUI();
-    if (getAudioState().bgmEnabled) playBgmCurrentTrack(false);
   }
   advancePhase(true);
 }
@@ -595,7 +589,6 @@ export function pauseWorkout(fromTabSwitch = false) {
   setWorkoutAudioState({ paused: true });
   phaseRemainingMs = Math.max(0, phaseEndTimestamp - Date.now());
   stopAllVoicePlayback();
-  pauseBgm();
   releaseWakeLock();
   updatePauseUI();
   updateTimerDisplay(Math.ceil(phaseRemainingMs / 1000));
@@ -611,7 +604,6 @@ export function resumeWorkout() {
   requestWakeLock();
   updatePauseUI();
   document.getElementById("socialPausedBanner").classList.add("hidden");
-  if (getAudioState().bgmEnabled) playBgmCurrentTrack(false);
   speakText("繼續運動，加油！");
 }
 
@@ -646,7 +638,6 @@ export function confirmStopWorkout() {
   currentPhase = "idle";
   setWorkoutAudioState({ active: false, paused: false });
   stopAllVoicePlayback();
-  pauseBgm();
   releaseWakeLock();
   document.getElementById("socialPausedBanner").classList.add("hidden");
   resetToHome();
@@ -659,8 +650,6 @@ function finishWorkout() {
   isPaused = false;
   currentPhase = "idle";
   setWorkoutAudioState({ active: false, paused: false });
-  setBgmDucking(false);
-  pauseBgm();
   releaseWakeLock();
   document.getElementById("mainContainer").classList.remove("workout-wide");
   document.getElementById("socialPausedBanner").classList.add("hidden");
@@ -678,9 +667,36 @@ function finishWorkout() {
     : Math.min(currentRoutine.minutes || 1, Math.max(1, Math.round(actualExerciseSec / 60)));
   const prevAutoId = getHighestAutoBadgeId(profile);
 
+  const heroEl = document.querySelector("#viewComplete .complete-hero");
+  const heroTitleEl = heroEl ? heroEl.querySelector("h2") : null;
+  const publishBtn = document.getElementById("btnPublish");
+  const badgeWrap = document.getElementById("completeBadgeWrap");
+  const idWrap = document.getElementById("completeIdentityWrap");
+  const shareRow = document.getElementById("completeShareRow");
+
   if (earnedMinutes <= 0) {
-    statusEl.textContent = "本次多數動作已跳過（實際運動不足 30 秒），不計入累計分鐘與簽到天數喔！下次跟著節拍多動一下就能累積紀錄！";
+    if (heroEl) heroEl.classList.add("is-warning");
+    if (heroTitleEl) heroTitleEl.textContent = "⚠️ 本次多數動作已跳過，未計入時間";
+    statusEl.classList.add("is-warning");
+    statusEl.textContent = "提醒您：實際運動不足 30 秒，本次不計入累計分鐘與簽到天數喔！下次跟著節拍多動一下就能累積紀錄！";
+    if (badgeWrap) badgeWrap.classList.add("hidden");
+    if (idWrap) idWrap.classList.add("hidden");
+    if (shareRow) shareRow.classList.add("hidden");
+    if (publishBtn) {
+      publishBtn.disabled = true;
+      publishBtn.textContent = "⚠️ 本次未達標，無法發布動態牆";
+    }
   } else {
+    if (heroEl) heroEl.classList.remove("is-warning");
+    if (heroTitleEl) heroTitleEl.textContent = "🎉 恭喜完成今日運動！✨";
+    statusEl.classList.remove("is-warning");
+    if (badgeWrap) badgeWrap.classList.remove("hidden");
+    if (idWrap) idWrap.classList.remove("hidden");
+    if (shareRow) shareRow.classList.remove("hidden");
+    if (publishBtn) {
+      publishBtn.disabled = false;
+      publishBtn.textContent = "📢 一鍵發布到雲端動態牆";
+    }
     profile.totalMinutes = (profile.totalMinutes || 0) + earnedMinutes;
     profile.checkinDates = Array.from(new Set([...(profile.checkinDates || []), todayStr])).sort().slice(-60);
 
@@ -720,9 +736,14 @@ function finishWorkout() {
   document.getElementById("viewActive").classList.add("hidden");
   document.getElementById("viewComplete").classList.remove("hidden");
 
-  speakText(`太棒了！${profile.name}恭喜完成今天的運動，您已經連續運動 ${badgeStreakDays} 天了！`);
-  drawAchievementBadge(meta);
-  launchCelebrationFireworks(3000);
+  if (earnedMinutes <= 0) {
+    playRhythmTone(false);
+    speakText("提醒您，這次多數動作都跳過了，實際運動不足三十秒，所以沒有計入累計時間喔！下次跟著畫面多動一下吧！");
+  } else {
+    speakText(`太棒了！${profile.name}恭喜完成今天的運動，您已經連續運動 ${badgeStreakDays} 天了！`);
+    drawAchievementBadge(meta);
+    launchCelebrationFireworks(3000);
+  }
 }
 
 export function resetToHome() {

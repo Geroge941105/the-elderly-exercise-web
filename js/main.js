@@ -3,7 +3,9 @@ import {
   syncProfileToCloud,
   vibrateTap,
   togglePinVisibility,
+  toggleNewPinVisibility,
   pickAuthNickname,
+  pickAuthPinHint,
   syncAuthChipHighlight,
   submitAuthGate,
   claimExistingProfile,
@@ -11,31 +13,25 @@ import {
   openProfileModal,
   setEditNickname,
   saveProfileEdits,
+  updatePinAndHint,
   closeProfileModal,
   logoutToAuthGate,
   bootAuth
-} from "./auth.js?v=20261204";
+} from "./auth.js?v=20261207";
 
 import {
-  loadMusicPlaylist,
   updateAudioControlsUI,
   applySpeechRateUI,
   toggleSpeechRate,
   toggleVoice,
-  toggleBgm,
-  toggleVoiceMode,
   onVoiceSliderInput,
-  onBgmSliderInput,
   stepVoiceVolume,
-  stepBgmVolume,
-  scheduleVoicePreview,
-  nextTrack
-} from "./audio.js?v=20261204";
+  scheduleVoicePreview
+} from "./audio.js?v=20261207";
 
-import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261204";
+import { drawAchievementBadge, shareBadge, downloadBadge } from "./badge-canvas.js?v=20261207";
 
 import {
-  loadExternalRoutines,
   registerWorkoutCallbacks,
   isWorkoutInProgress,
   isWorkoutPaused,
@@ -49,7 +45,7 @@ import {
   confirmStopWorkout,
   resetToHome,
   renderExercisePreviews
-} from "./workout.js?v=20261204";
+} from "./workout.js?v=20261207";
 
 import {
   registerSocialCallbacks,
@@ -62,7 +58,7 @@ import {
   toggleReaction,
   flushOfflinePostQueue,
   resetSocialPublishFlag
-} from "./social.js?v=20261204";
+} from "./social.js?v=20261207";
 
 /* =========================================
    字體大小無障礙切換與離線／PWA 狀態
@@ -136,7 +132,9 @@ registerSocialCallbacks({
 // 綁定全域函式供 HTML 按鈕呼叫
 Object.assign(window, {
   togglePinVisibility,
+  toggleNewPinVisibility,
   pickAuthNickname,
+  pickAuthPinHint,
   syncAuthChipHighlight,
   submitAuthGate,
   claimExistingProfile,
@@ -144,20 +142,16 @@ Object.assign(window, {
   openProfileModal,
   setEditNickname,
   saveProfileEdits,
+  updatePinAndHint,
   closeProfileModal,
   logoutToAuthGate,
   switchTab,
   toggleFontSize,
   toggleSpeechRate,
   toggleVoice,
-  toggleBgm,
-  toggleVoiceMode,
   onVoiceSliderInput,
-  onBgmSliderInput,
   stepVoiceVolume,
-  stepBgmVolume,
   scheduleVoicePreview,
-  nextTrack,
   startWorkout,
   repeatVoice,
   skipCurrentPhase,
@@ -181,9 +175,7 @@ Object.assign(window, {
 applyFontUI();
 applySpeechRateUI();
 updateAudioControlsUI();
-loadMusicPlaylist();
 renderExercisePreviews();
-loadExternalRoutines().then(() => renderExercisePreviews());
 
 window.addEventListener("online", updateOnlineStatus);
 window.addEventListener("offline", updateOnlineStatus);
