@@ -296,6 +296,7 @@ let isWorkoutActive = false;
 let isPaused = false;
 let wasPausedBeforeModal = false;
 let wakeLockSentinel = null;
+let actualExerciseSec = 0;
 
 const callbacks = { onWorkoutStart: () => {} };
 export function registerWorkoutCallbacks(cbs) { Object.assign(callbacks, cbs); }
@@ -400,6 +401,7 @@ export function startWorkout(modeKey) {
   currentRoutine = ROUTINES[modeKey];
   currentStepIdx = 0;
   completedPhaseSec = 0;
+  actualExerciseSec = 0;
   totalRoutineSec = computeTotalSec(currentRoutine);
   isWorkoutActive = true;
   isPaused = false;
@@ -507,6 +509,10 @@ function enterRestPhase(nextIdx) {
 }
 
 function advancePhase() {
+  const actualSpentSec = Math.max(0, (phaseDurationMs - phaseRemainingMs) / 1000);
+  if (currentPhase === "exercise") {
+    actualExerciseSec += actualSpentSec;
+  }
   completedPhaseSec += phaseDurationMs / 1000;
   if (currentPhase === "prep") enterExercisePhase(0);
   else if (currentPhase === "exercise") {
@@ -663,33 +669,40 @@ function finishWorkout() {
   const statusEl = document.getElementById("completeStatusText");
 
   let badgeStreakDays = Math.max(getActiveStreakDays(profile), 1);
-  const earnedMinutes = currentRoutine.minutes || 0;
+  // 依實際完成的運動秒數換算分鐘數（若全部跳過、實際運動不足 30 秒則不計入累計時間）
+  const earnedMinutes = actualExerciseSec < 30
+    ? 0
+    : Math.min(currentRoutine.minutes || 1, Math.max(1, Math.round(actualExerciseSec / 60)));
   const prevAutoId = getHighestAutoBadgeId(profile);
 
-  profile.totalMinutes = (profile.totalMinutes || 0) + earnedMinutes;
-  profile.checkinDates = Array.from(new Set([...(profile.checkinDates || []), todayStr])).sort().slice(-60);
-
-  if (profile.lastCheckinDate === todayStr) {
-    badgeStreakDays = Math.max(profile.streakDays || 1, 1);
-    statusEl.textContent = `今日已完成簽到！維持連續 ${badgeStreakDays} 天，累計運動增至 ${profile.totalMinutes} 分鐘！`;
-  } else if (profile.lastCheckinDate === yesterdayStr) {
-    badgeStreakDays = (profile.streakDays || 0) + 1;
-    profile.streakDays = badgeStreakDays;
-    profile.lastCheckinDate = todayStr;
-    statusEl.textContent = `太棒了！連續運動已達 ${badgeStreakDays} 天，累計運動 ${profile.totalMinutes} 分鐘！`;
+  if (earnedMinutes <= 0) {
+    statusEl.textContent = "本次多數動作已跳過（實際運動不足 30 秒），不計入累計分鐘與簽到天數喔！下次跟著節拍多動一下就能累積紀錄！";
   } else {
-    badgeStreakDays = 1;
-    profile.streakDays = 1;
-    profile.lastCheckinDate = todayStr;
-    statusEl.textContent = `已記錄今日簽到並累計 ${profile.totalMinutes} 分鐘，開啟新的連續運動紀錄！`;
+    profile.totalMinutes = (profile.totalMinutes || 0) + earnedMinutes;
+    profile.checkinDates = Array.from(new Set([...(profile.checkinDates || []), todayStr])).sort().slice(-60);
+
+    if (profile.lastCheckinDate === todayStr) {
+      badgeStreakDays = Math.max(profile.streakDays || 1, 1);
+      statusEl.textContent = `今日已完成簽到！本次實際運動 ${earnedMinutes} 分鐘，維持連續 ${badgeStreakDays} 天，累計增至 ${profile.totalMinutes} 分鐘！`;
+    } else if (profile.lastCheckinDate === yesterdayStr) {
+      badgeStreakDays = (profile.streakDays || 0) + 1;
+      profile.streakDays = badgeStreakDays;
+      profile.lastCheckinDate = todayStr;
+      statusEl.textContent = `太棒了！本次實際運動 ${earnedMinutes} 分鐘，連續運動已達 ${badgeStreakDays} 天，累計 ${profile.totalMinutes} 分鐘！`;
+    } else {
+      badgeStreakDays = 1;
+      profile.streakDays = 1;
+      profile.lastCheckinDate = todayStr;
+      statusEl.textContent = `已記錄今日簽到（實際運動 ${earnedMinutes} 分鐘，累計 ${profile.totalMinutes} 分鐘），開啟新的連續運動紀錄！`;
+    }
+
+    profile.maxStreakDays = Math.max(profile.maxStreakDays || 0, profile.streakDays || 0);
+    const newAutoId = getHighestAutoBadgeId(profile);
+    if (newAutoId !== prevAutoId) profile.equippedBadgeId = newAutoId;
+
+    saveProfileLocal();
+    syncProfileToCloud();
   }
-
-  profile.maxStreakDays = Math.max(profile.maxStreakDays || 0, profile.streakDays || 0);
-  const newAutoId = getHighestAutoBadgeId(profile);
-  if (newAutoId !== prevAutoId) profile.equippedBadgeId = newAutoId;
-
-  saveProfileLocal();
-  syncProfileToCloud();
 
   updateAllProfileUI();
 

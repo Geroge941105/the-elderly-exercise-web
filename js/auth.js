@@ -291,9 +291,8 @@ export function togglePinVisibility() {
   vibrateTap();
   const input = document.getElementById("authPinInput");
   const btn = document.getElementById("btnTogglePinVis");
-  const showing = input.type === "text";
-  input.type = showing ? "password" : "text";
-  btn.textContent = showing ? "👁️ 顯示" : "🙈 隱藏";
+  const isMasked = input.classList.toggle("pin-masked");
+  btn.textContent = isMasked ? "👁️ 顯示" : "🙈 隱藏";
 }
 
 export function pickAuthNickname(nick) {

@@ -42,7 +42,7 @@
       <div class="form-group">
         <label for="authPinInput">3. 私密 4 碼通關密碼（必填，僅自己與家人知道）</label>
         <div class="pin-input-wrap">
-          <input type="password" id="authPinInput" inputmode="numeric" pattern="[0-9]*" placeholder="請輸入 4 個數字（如生日月日）" maxlength="4" autocomplete="off" />
+          <input type="text" id="authPinInput" class="pin-masked" inputmode="numeric" pattern="[0-9]*" placeholder="請輸入 4 個數字（如生日月日）" maxlength="4" autocomplete="one-time-code" />
           <button type="button" class="pin-eye-btn" id="btnTogglePinVis" onclick="togglePinVisibility()">👁️ 顯示</button>
         </div>
         <div class="form-hint">🔒 此密碼會加密儲存且不會出現在動態牆，用於防冒用與換手機找回紀錄。</div>
@@ -63,7 +63,7 @@
         <div class="form-group" style="margin-bottom: 10px;">
           <label for="collisionPinInput" style="font-size: 0.96rem;">選項 A：我是上面其中一位（重新輸入私密 4 碼找回紀錄）</label>
           <div class="action-row">
-            <input type="password" id="collisionPinInput" inputmode="numeric" maxlength="4" placeholder="重新輸入私密 4 碼" class="inline-pin-input" />
+            <input type="text" id="collisionPinInput" inputmode="numeric" maxlength="4" placeholder="重新輸入私密 4 碼" class="inline-pin-input pin-masked" autocomplete="one-time-code" />
             <button class="btn-large btn-primary" style="flex: 0.9;" id="btnClaimExisting" onclick="claimExistingProfile()">🔑 驗證找回</button>
           </div>
         </div>

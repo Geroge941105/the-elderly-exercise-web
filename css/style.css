@@ -138,6 +138,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 }
 
 .pin-input-wrap input { flex: 1; min-width: 0; }
+.pin-masked { -webkit-text-security: disc; }
 
 .pin-eye-btn {
   padding: 0 14px;
