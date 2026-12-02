@@ -47,7 +47,8 @@ import {
   requestStopWorkout,
   cancelStopWorkout,
   confirmStopWorkout,
-  resetToHome
+  resetToHome,
+  renderExercisePreviews
 } from "./workout.js?v=20261202";
 
 import {
@@ -181,7 +182,8 @@ applyFontUI();
 applySpeechRateUI();
 updateAudioControlsUI();
 loadMusicPlaylist();
-loadExternalRoutines();
+renderExercisePreviews();
+loadExternalRoutines().then(() => renderExercisePreviews());
 
 window.addEventListener("online", updateOnlineStatus);
 window.addEventListener("offline", updateOnlineStatus);

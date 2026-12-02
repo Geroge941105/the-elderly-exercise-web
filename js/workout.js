@@ -702,3 +702,41 @@ export function resetToHome() {
   document.getElementById("progressBar").style.width = "0%";
   updateAudioControlsUI();
 }
+
+export function renderExercisePreviews() {
+  const container = document.getElementById("exercisePreviewContent");
+  if (!container) return;
+
+  const sections = [
+    { key: "easy", title: "🪑 簡單模式（坐姿 6 招，免器材）", accentClass: "preview-easy" },
+    { key: "medium", title: "🧍 中等模式（站立防跌 5 招，需穩固椅背）", accentClass: "preview-medium" },
+    { key: "band", title: "🎗️ 彈力帶肌力模式（控糖 6 部位，需彈力帶＋穩固椅子）", accentClass: "preview-band" }
+  ];
+
+  container.innerHTML = sections
+    .map((sec) => {
+      const routine = ROUTINES[sec.key];
+      if (!routine || !Array.isArray(routine.steps)) return "";
+      const cardsHtml = routine.steps
+        .map((step, idx) => {
+          const previewFrame = step.frames[1] || step.frames[0];
+          const svgHtml = (previewFrame && POSE_SVGS[previewFrame.svgKey]) || "";
+          const cleanName = String(step.title || "").replace(/^第[一二三四五六七八九十\d]+組[：:]\s*/, "");
+          return `
+            <div class="preview-pose-card ${sec.accentClass}">
+              <div class="preview-pose-svg" aria-hidden="true">${svgHtml}</div>
+              <div class="preview-pose-name">${idx + 1}. ${cleanName}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="preview-group">
+          <div class="preview-group-title">${sec.title}</div>
+          <div class="preview-card-grid">${cardsHtml}</div>
+        </div>
+      `;
+    })
+    .join("");
+}

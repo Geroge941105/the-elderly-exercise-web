@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#134E4A" />
   <meta name="description" content="數位社會處方｜專為高齡者設計的無障礙極簡運動引導與零打字親友社群平台" />
   <link rel="stylesheet" href="./css/style.css?v=20261202" />
-  <title>數位社會處方｜長青友善極簡運動平台</title>
+  <title>健康動一動｜長青友善極簡運動平台</title>
 </head>
 <body>
 
@@ -18,7 +18,7 @@
   <!-- 強制報到登入閘門（方案 A：私密 4 碼通關密碼＋公開編號分離） -->
   <section id="authGate" class="auth-gate hidden">
     <div class="auth-card">
-      <div class="auth-title">數位社會處方｜健康動一動</div>
+      <div class="auth-title">健康動一動</div>
       <p class="auth-subtitle">首次進入請先報到，之後重開網頁會自動登入。系統會另外配發公開編號（如 #01）給鄰居分辨同名，您的 4 碼密碼絕不會公開。</p>
 
       <div id="authErrorBox" class="auth-error hidden"></div>
@@ -80,7 +80,7 @@
   <!-- 主應用程式外殼 -->
   <div id="appShell" class="hidden">
     <header>
-      <h1>數位社會處方｜健康動一動</h1>
+      <h1>健康動一動</h1>
       <div class="header-user-bar" id="headerUserBar"></div>
       <div class="header-meta-row">
         <div class="streak-banner" id="headerStreak">🔥 連續運動：0 天</div>
@@ -185,44 +185,13 @@
               </button>
             </div>
 
-            <!-- 開始前動作預覽清單（折疊式，不干擾主畫面） -->
+            <!-- 開始前動作預覽清單（折疊式圖文卡片，不干擾主畫面） -->
             <details class="preview-details">
               <summary>
                 <span>👀 開始前先看：各模式包含哪些動作？</span>
-                <span style="font-size: 0.88rem; color: var(--text-sub);">點此展開 ▾</span>
+                <span style="font-size: 0.88rem; color: var(--text-sub);">點此展開圖解 ▾</span>
               </summary>
-              <div class="preview-group">
-                <div class="preview-group-title">🪑 簡單模式（坐姿 6 招，免器材）</div>
-                <div class="preview-tags">
-                  <span class="preview-tag">1. 往上伸懶腰</span>
-                  <span class="preview-tag">2. 左右彎個腰</span>
-                  <span class="preview-tag">3. 雙手梳梳頭</span>
-                  <span class="preview-tag">4. 坐姿抬起腿</span>
-                  <span class="preview-tag">5. 轉體抬個腿</span>
-                  <span class="preview-tag">6. 雙手畫圈圈</span>
-                </div>
-              </div>
-              <div class="preview-group">
-                <div class="preview-group-title">🧍 中等模式（站立防跌 5 招，需穩固椅背）</div>
-                <div class="preview-tags">
-                  <span class="preview-tag">1. 雙臂向上伸展</span>
-                  <span class="preview-tag">2. 平舉擴胸平衡</span>
-                  <span class="preview-tag">3. 扶椅背踮腳尖</span>
-                  <span class="preview-tag">4. 扶椅背翹腳尖</span>
-                  <span class="preview-tag">5. 扶椅原地高抬腿</span>
-                </div>
-              </div>
-              <div class="preview-group">
-                <div class="preview-group-title">🎗️ 彈力帶肌力模式（控糖 6 部位，需彈力帶＋穩固椅子）</div>
-                <div class="preview-tags">
-                  <span class="preview-tag">1. 三角肌水平拉開</span>
-                  <span class="preview-tag">2. 肱二頭肌彎舉</span>
-                  <span class="preview-tag">3. 肱三頭肌斜上拔劍</span>
-                  <span class="preview-tag">4. 股四頭肌單腳踢出</span>
-                  <span class="preview-tag">5. 小腿後肌群踩煞車</span>
-                  <span class="preview-tag">6. 臀肌大腿外展</span>
-                </div>
-              </div>
+              <div id="exercisePreviewContent"></div>
             </details>
           </div>
         </div>
