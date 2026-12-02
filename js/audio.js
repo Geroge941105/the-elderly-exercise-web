@@ -1,4 +1,4 @@
-import { vibrateTap } from "./auth.js?v=20261203";
+import { vibrateTap } from "./auth.js?v=20261204";
 
 const GITHUB_MUSIC_API = "https://api.github.com/repos/Geroge941105/the-elderly-exercise-web/contents/music";
 const bgmPlayer = document.getElementById("bgmPlayer");

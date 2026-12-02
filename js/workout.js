@@ -8,7 +8,7 @@ import {
   escapeHtml,
   vibrateTap,
   getLocalDateStr
-} from "./auth.js?v=20261203";
+} from "./auth.js?v=20261204";
 import {
   initAudioContext,
   prewarmSpeech,
@@ -24,8 +24,8 @@ import {
   setBgmDucking,
   startSpeechKeepAlive,
   stopSpeechKeepAlive
-} from "./audio.js?v=20261203";
-import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261203";
+} from "./audio.js?v=20261204";
+import { drawAchievementBadge, setLatestBadgeMeta, launchCelebrationFireworks } from "./badge-canvas.js?v=20261204";
 
 const CHAIR_SEAT_SVG = `
   <rect x="46" y="132" width="108" height="14" rx="5" fill="#64748B"/>
@@ -508,10 +508,13 @@ function enterRestPhase(nextIdx) {
   speakText(`做得很好！休息一下，下一個動作是${nextStep.title}`);
 }
 
-function advancePhase() {
-  const actualSpentSec = Math.max(0, (phaseDurationMs - phaseRemainingMs) / 1000);
+function advancePhase(isSkipped = false) {
   if (currentPhase === "exercise") {
-    actualExerciseSec += actualSpentSec;
+    const actualSpentSec = Math.max(0, (phaseDurationMs - phaseRemainingMs) / 1000);
+    // 手動跳過且該動作做不到 15 秒時，不計入實際運動時間，避免慢速連點跳過也累計分鐘數
+    if (!isSkipped || actualSpentSec >= 15) {
+      actualExerciseSec += actualSpentSec;
+    }
   }
   completedPhaseSec += phaseDurationMs / 1000;
   if (currentPhase === "prep") enterExercisePhase(0);
@@ -561,7 +564,7 @@ export function skipCurrentPhase() {
     updatePauseUI();
     if (getAudioState().bgmEnabled) playBgmCurrentTrack(false);
   }
-  advancePhase();
+  advancePhase(true);
 }
 
 export function repeatVoice() {

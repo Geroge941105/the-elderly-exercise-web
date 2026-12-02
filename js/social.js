@@ -21,9 +21,9 @@ import {
   vibrateTap,
   saveProfileLocal,
   syncProfileToCloud
-} from "./auth.js?v=20261203";
-import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261203";
-import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261203";
+} from "./auth.js?v=20261204";
+import { initAudioContext, playRhythmTone, speakWithTTS, getAudioState } from "./audio.js?v=20261204";
+import { getLatestBadgeMeta } from "./badge-canvas.js?v=20261204";
 
 const WALL_PAGE_SIZE = 15;
 let wallFilter = "all";
